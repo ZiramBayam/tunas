@@ -3,7 +3,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from local_fork import BLOCK_HASH, CHAIN_ID, FORK_BLOCK, UPSTREAM_CHAIN_ID
+from local_fork import BLOCK_HASH, CHAIN_ID, EXTERNAL, FORK_BLOCK, ForkError, UPSTREAM_CHAIN_ID, verify_fork
 
 
 def write_atomic(path, payload):
@@ -29,6 +29,47 @@ def receipt_summary(receipt):
         "gasUsed": str(int(receipt["gasUsed"], 16)),
         "status": int(receipt["status"], 16),
     }
+
+
+def verify_active(rpc, manifest):
+    expected = {
+        "schemaVersion": 1, "environment": "local-fork", "rpcUrl": rpc.url,
+        "chainId": CHAIN_ID, "upstreamChainId": UPSTREAM_CHAIN_ID,
+        "forkBlockNumber": str(FORK_BLOCK), "forkBlockHash": BLOCK_HASH,
+    }
+    if any(manifest.get(key) != value for key, value in expected.items()):
+        raise ForkError("Manifest does not match the local fork")
+    verify_fork(rpc)
+    addresses = manifest["contracts"]
+    hashes = manifest["codeHashes"]
+    for name, (address, digest) in EXTERNAL.items():
+        if addresses.get(name) != address or hashes.get(name) != digest:
+            raise ForkError(f"Unexpected {name} in manifest")
+    transactions = manifest["transactions"]
+    if manifest["deploymentId"] != transactions["hook"]["hash"]:
+        raise ForkError("Unexpected hook deployment ID")
+    factory = transactions["factory"]
+    if (manifest["deploymentBlockNumber"], manifest["deploymentBlockHash"]) != (
+        factory["blockNumber"], factory["blockHash"],
+    ):
+        raise ForkError("Unexpected factory deployment anchor")
+    for name in ("factory", "hook"):
+        reference = transactions[name]
+        receipt = rpc.call("eth_getTransactionReceipt", reference["hash"])
+        if not receipt or receipt["status"] != "0x1" or receipt["blockHash"] != reference["blockHash"]:
+            raise ForkError(f"Stale {name} deployment")
+        key, address = ("contractAddress", addresses["factory"]) if name == "factory" else (
+            "to", addresses["create2Deployer"],
+        )
+        if receipt[key].lower() != address.lower() or int(receipt["blockNumber"], 16) != int(reference["blockNumber"]):
+            raise ForkError(f"Unexpected {name} deployment receipt")
+    for name in ("factory", "implementation", "hook"):
+        if not hashes.get(name) or rpc.code_hash(addresses[name]) != hashes[name]:
+            raise ForkError(f"Unexpected {name} runtime")
+    roles = manifest["roles"]
+    actors = {roles[role].lower() for role in ("seller", "curator", "capitalOwner")}
+    if len(actors) != 3 or not actors <= {address.lower() for address in rpc.call("eth_accounts")}:
+        raise ForkError("Expected three distinct local accounts")
 
 
 def publish(directory, rpc_url, deployment, artifacts, source_commit):
