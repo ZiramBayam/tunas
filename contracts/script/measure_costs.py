@@ -1,5 +1,6 @@
 import argparse
 import json
+import signal
 import subprocess
 import sys
 
@@ -42,6 +43,7 @@ def campaign(reserve, fills):
             reserve.commit(receipt, UNITS, PRICE, 86400)
             operator.extend(reserve.transactions[before:])
             receipts.append(receipt)
+            print(f"Prepared {len(receipts)}/5 for {fills} fills", file=sys.stderr, flush=True)
         results = []
         for receipt in receipts[:fills]:
             before = len(reserve.transactions)
@@ -94,7 +96,8 @@ def measure(reserve):
         "environment": "local-fork", "chainId": reserve.manifest["chainId"],
         "forkBlockNumber": reserve.manifest["forkBlockNumber"],
         "costUnit": "wei", "pendingSale": pending_sale,
-        "campaigns": [campaign(reserve, fills) for fills in (5, 2, 1, 0)],
+        "completed": False,
+        "campaigns": [],
         "setupTransactions": reserve.manifest["transactions"],
         "fundingTransactions": [
             tx for tx in reserve.manifest.get("seedTransactions", [])
@@ -108,11 +111,22 @@ def measure(reserve):
             "gasPrice": "actual local-fork receipt price",
         },
     }
-    write_atomic(DEPLOYMENTS_DIR / "measurements.json", json_bytes(report))
+    path = DEPLOYMENTS_DIR / "measurements.json"
+    write_atomic(path, json_bytes(report))
+    for fills in (5, 2, 1, 0):
+        report["campaigns"].append(campaign(reserve, fills))
+        write_atomic(path, json_bytes(report))
+    report["completed"] = True
+    write_atomic(path, json_bytes(report))
     return report
 
 
+def stop_measurement(signum, frame):
+    raise KeyboardInterrupt
+
+
 def main():
+    signal.signal(signal.SIGTERM, stop_measurement)
     parser = argparse.ArgumentParser(description="Measure Tunas transactions on isolated local snapshots")
     parser.add_argument("--port", type=int, default=8545)
     args = parser.parse_args()
