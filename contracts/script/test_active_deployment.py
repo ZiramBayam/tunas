@@ -57,3 +57,8 @@ class ActiveDeploymentTest(unittest.TestCase):
         self.manifest["roles"]["seller"] = "0xff"
         with self.assertRaisesRegex(ForkError, "local accounts"):
             verify_active(self.rpc, self.manifest)
+
+    def test_rejects_role_with_mainnet_code(self):
+        self.hashes["0x20"] = "0xcode"
+        with self.assertRaisesRegex(ForkError, "empty bytecode"):
+            verify_active(self.rpc, self.manifest)

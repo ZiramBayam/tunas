@@ -70,6 +70,8 @@ def verify_active(rpc, manifest):
     actors = {roles[role].lower() for role in ("seller", "curator", "capitalOwner")}
     if len(actors) != 3 or not actors <= {address.lower() for address in rpc.call("eth_accounts")}:
         raise ForkError("Expected three distinct local accounts")
+    if any(rpc.code_hash(address) is not None for address in roles.values()):
+        raise ForkError("Local role accounts must have empty bytecode")
 
 
 def publish(directory, rpc_url, deployment, artifacts, source_commit):

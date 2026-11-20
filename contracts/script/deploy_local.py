@@ -121,6 +121,8 @@ def deploy(rpc, solc):
     accounts = [checksum(account) for account in rpc.call("eth_accounts")[:3]]
     if len(set(accounts)) != 3:
         raise ForkError("Expected three distinct local accounts")
+    if any(rpc.code_hash(account) is not None for account in accounts):
+        raise ForkError("Local role accounts must have empty bytecode; start Anvil with a fresh mnemonic")
     capital, seller, curator = accounts
     artifacts = build_contracts(solc)
 
