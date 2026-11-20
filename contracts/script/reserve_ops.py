@@ -66,7 +66,14 @@ class Reserve:
         if value:
             call["value"] = hex(value)
         try:
-            self.rpc.call("eth_call", call, "latest")
+            for attempt in range(3):
+                try:
+                    self.rpc.call("eth_call", call, "latest")
+                    break
+                except ForkError as error:
+                    transient = any(text in str(error).lower() for text in ("502", "timed out", "connection reset"))
+                    if not transient or attempt == 2:
+                        raise
             receipt = send_transaction(self.rpc, call)
         except ForkError as error:
             raise ForkError(f"{signature}: {error}") from error
