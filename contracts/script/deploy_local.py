@@ -69,10 +69,10 @@ def send_transaction(rpc, transaction):
         receipt = rpc.call("eth_getTransactionReceipt", tx_hash)
         if receipt:
             if receipt["status"] != "0x1":
-                raise ForkError(f"Deployment reverted: {tx_hash}")
+                raise ForkError(f"Transaction reverted: {tx_hash}")
             return receipt
         time.sleep(0.2)
-    raise ForkError(f"No deployment receipt yet: {tx_hash}")
+    raise ForkError(f"No transaction receipt yet: {tx_hash}")
 
 
 def verify_runtime(name, code, bytecode):
