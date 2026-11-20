@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from deploy_local import ForkError, encode_constructor, mine_hook, verify_runtime
+from deploy_local import ForkError, encode_constructor, mine_hook, send_transaction, verify_runtime
 
 
 class DeploymentBytecodeTest(unittest.TestCase):
@@ -30,3 +30,13 @@ class DeploymentBytecodeTest(unittest.TestCase):
         rpc.call.return_value = "0x" + "0" * 24 + address[2:]
         with patch("deploy_local.cast", side_effect=[f"{address}\t{salt}", address]):
             self.assertEqual(mine_hook(rpc, "0x" + "3" * 40, "0x" + "4" * 64), (address, salt))
+
+    def test_retries_receipt_read_without_resending_transaction(self):
+        rpc = Mock()
+        receipt = {"status": "0x1"}
+        rpc.call.side_effect = ["0x1", ForkError("HTTP 502"), receipt]
+        with patch("deploy_local.time.sleep"):
+            self.assertEqual(send_transaction(rpc, {"from": "0xa"}), receipt)
+        self.assertEqual([call.args[0] for call in rpc.call.call_args_list], [
+            "eth_sendTransaction", "eth_getTransactionReceipt", "eth_getTransactionReceipt",
+        ])

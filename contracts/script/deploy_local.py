@@ -65,14 +65,20 @@ def mine_hook(rpc, proxy, init_code_hash):
 def send_transaction(rpc, transaction):
     tx_hash = rpc.call("eth_sendTransaction", transaction)
     deadline = time.monotonic() + 30
+    last_error = None
     while time.monotonic() < deadline:
-        receipt = rpc.call("eth_getTransactionReceipt", tx_hash)
+        try:
+            receipt = rpc.call("eth_getTransactionReceipt", tx_hash)
+        except ForkError as error:
+            last_error = error
+            receipt = None
         if receipt:
             if receipt["status"] != "0x1":
                 raise ForkError(f"Transaction reverted: {tx_hash}")
             return receipt
         time.sleep(0.2)
-    raise ForkError(f"No transaction receipt yet: {tx_hash}")
+    detail = f" ({last_error})" if last_error else ""
+    raise ForkError(f"No transaction receipt yet: {tx_hash}{detail}")
 
 
 def verify_runtime(name, code, bytecode):

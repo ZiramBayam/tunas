@@ -65,8 +65,11 @@ class Reserve:
         call = {"from": actor, "to": target, "data": cast("calldata", signature, *map(str, args))}
         if value:
             call["value"] = hex(value)
-        self.rpc.call("eth_call", call, "latest")
-        receipt = send_transaction(self.rpc, call)
+        try:
+            self.rpc.call("eth_call", call, "latest")
+            receipt = send_transaction(self.rpc, call)
+        except ForkError as error:
+            raise ForkError(f"{signature}: {error}") from error
         self.transactions.append({
             **receipt_summary(receipt), "actor": actor, "action": signature,
             "effectiveGasPrice": str(int(receipt["effectiveGasPrice"], 16)),
