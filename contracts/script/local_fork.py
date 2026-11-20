@@ -56,7 +56,7 @@ class LocalRPC:
 
     def call(self, method, *params):
         try:
-            with closing(HTTPConnection("127.0.0.1", self.port, timeout=30)) as connection:
+            with closing(HTTPConnection("127.0.0.1", self.port, timeout=90)) as connection:
                 body = json.dumps({"jsonrpc": "2.0", "method": method, "params": params, "id": 1})
                 connection.request("POST", "/", body, {"Content-Type": "application/json"})
                 response = connection.getresponse()
