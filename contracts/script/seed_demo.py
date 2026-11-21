@@ -79,6 +79,13 @@ def rollback_seed(reserve, snapshot, start_block):
         block = rpc.call("eth_getBlockByNumber", hex(number), False)
         if not set(block["transactions"]) <= expected:
             raise ForkError("Seed failed with unrelated transactions on the fork. Snapshot retained.")
+    pool = rpc.call("txpool_content")
+    submitted = set(reserve.submitted)
+    for group in ("pending", "queued"):
+        for transactions in pool[group].values():
+            for transaction in transactions.values():
+                if transaction["hash"] in submitted:
+                    rpc.call("anvil_dropTransaction", transaction["hash"])
     if not rpc.call("evm_revert", snapshot):
         raise ForkError("Unable to restore seed snapshot")
 

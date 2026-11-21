@@ -62,8 +62,10 @@ def mine_hook(rpc, proxy, init_code_hash):
     return checksum(address), salt
 
 
-def send_transaction(rpc, transaction):
+def send_transaction(rpc, transaction, submitted=None):
     tx_hash = rpc.call("eth_sendTransaction", transaction)
+    if submitted is not None:
+        submitted.append(tx_hash)
     deadline = time.monotonic() + 180
     last_error = None
     while time.monotonic() < deadline:

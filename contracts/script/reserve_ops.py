@@ -45,6 +45,7 @@ class Reserve:
         self.curator = manifest["roles"]["curator"]
         self.capital = manifest["roles"]["capitalOwner"]
         self.transactions = []
+        self.submitted = []
         for signature, expected in {
             "curator()(address)": self.curator, "capitalOwner()(address)": self.capital,
             "factory()(address)": self.factory, "manager()(address)": self.manager,
@@ -74,7 +75,7 @@ class Reserve:
                     transient = any(text in str(error).lower() for text in ("502", "timed out", "connection reset"))
                     if not transient or attempt == 2:
                         raise
-            receipt = send_transaction(self.rpc, call)
+            receipt = send_transaction(self.rpc, call, submitted=self.submitted)
         except ForkError as error:
             raise ForkError(f"{signature}: {error}") from error
         self.transactions.append({

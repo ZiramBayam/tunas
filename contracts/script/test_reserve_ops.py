@@ -10,6 +10,7 @@ class SimulationRetryTest(unittest.TestCase):
         reserve.rpc = Mock()
         reserve.rpc.call.side_effect = [ForkError("eth_call: HTTP error 502"), "0x"]
         reserve.transactions = []
+        reserve.submitted = []
         receipt = {
             "transactionHash": "0x1", "blockHash": "0x2", "blockNumber": "0x3",
             "gasUsed": "0x4", "effectiveGasPrice": "0x5", "status": "0x1",

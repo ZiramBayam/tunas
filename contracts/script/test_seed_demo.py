@@ -31,3 +31,15 @@ class SeedTest(unittest.TestCase):
 
         self.assertEqual(historical_scene(reserve, 141701, "holder", 10)["claimableWei"], "10")
         self.assertEqual(reserve.rpc.call.call_args.args, ("anvil_stopImpersonatingAccount", "holder"))
+
+    def test_rollback_drops_only_its_own_pending_transactions(self):
+        reserve = Mock(transactions=[], submitted=["0xours"])
+        reserve.rpc.call.side_effect = [
+            "0x1", {"pending": {"actor": {"1": {"hash": "0xours"}, "2": {"hash": "0xother"}}}, "queued": {}},
+            "0xours", True,
+        ]
+        rollback_seed(reserve, "snapshot", 1)
+        calls = [call.args for call in reserve.rpc.call.call_args_list]
+        self.assertIn(("anvil_dropTransaction", "0xours"), calls)
+        self.assertNotIn(("anvil_dropTransaction", "0xother"), calls)
+        self.assertEqual(calls[-1], ("evm_revert", "snapshot"))
