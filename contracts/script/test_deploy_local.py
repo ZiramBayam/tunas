@@ -5,6 +5,17 @@ from deploy_local import ForkError, encode_constructor, mine_hook, send_transact
 
 
 class DeploymentBytecodeTest(unittest.TestCase):
+    def test_explicit_local_mining_uses_the_submitted_hash(self):
+        rpc = Mock()
+        receipt = {"status": "0x1"}
+        submitted = []
+        rpc.call.side_effect = ["0x1", None, receipt]
+        self.assertEqual(send_transaction(rpc, {"from": "0xa"}, submitted=submitted, mine=True), receipt)
+        self.assertEqual(submitted, ["0x1"])
+        self.assertEqual([call.args[0] for call in rpc.call.call_args_list], [
+            "eth_sendTransaction", "evm_mine", "eth_getTransactionReceipt",
+        ])
+
     def test_appends_abi_encoded_addresses(self):
         init_code = encode_constructor("0xab", "0x" + "12" * 20, "0x" + "34" * 20)
         self.assertEqual(init_code, "0xab" + "0" * 24 + "12" * 20 + "0" * 24 + "34" * 20)

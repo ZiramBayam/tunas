@@ -75,7 +75,7 @@ class Reserve:
                     transient = any(text in str(error).lower() for text in ("502", "timed out", "connection reset"))
                     if not transient or attempt == 2:
                         raise
-            receipt = send_transaction(self.rpc, call, submitted=self.submitted)
+            receipt = send_transaction(self.rpc, call, submitted=self.submitted, mine=True)
         except ForkError as error:
             raise ForkError(f"{signature}: {error}") from error
         self.transactions.append({
