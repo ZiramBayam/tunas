@@ -13,7 +13,7 @@ class SeedTest(unittest.TestCase):
         reserve.rpc.call.assert_not_called()
 
     def test_does_not_revert_unrelated_transactions(self):
-        reserve = Mock(transactions=[{"hash": "0xa"}])
+        reserve = Mock(transactions=[{"hash": "0xa"}], submitted=[])
         reserve.rpc.call.side_effect = ["0x2", {"transactions": ["0xa", "0xb"]}]
 
         with self.assertRaisesRegex(RuntimeError, "unrelated transactions"):
@@ -43,3 +43,11 @@ class SeedTest(unittest.TestCase):
         self.assertIn(("anvil_dropTransaction", "0xours"), calls)
         self.assertNotIn(("anvil_dropTransaction", "0xother"), calls)
         self.assertEqual(calls[-1], ("evm_revert", "snapshot"))
+
+    def test_rollback_recognizes_its_mined_transaction_after_receipt_timeout(self):
+        reserve = Mock(transactions=[], submitted=["0xours"])
+        reserve.rpc.call.side_effect = [
+            "0x2", {"transactions": ["0xours"]}, {"pending": {}, "queued": {}}, True,
+        ]
+        rollback_seed(reserve, "snapshot", 1)
+        self.assertEqual(reserve.rpc.call.call_args.args, ("evm_revert", "snapshot"))

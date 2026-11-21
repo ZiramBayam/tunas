@@ -73,7 +73,7 @@ def historical_scene(reserve, request_id, original_owner, nominal):
 
 def rollback_seed(reserve, snapshot, start_block):
     rpc = reserve.rpc
-    expected = {tx["hash"] for tx in reserve.transactions}
+    expected = {tx["hash"] for tx in reserve.transactions} | set(reserve.submitted)
     end_block = int(rpc.call("eth_blockNumber"), 16)
     for number in range(start_block + 1, end_block + 1):
         block = rpc.call("eth_getBlockByNumber", hex(number), False)
