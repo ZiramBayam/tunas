@@ -8,7 +8,7 @@ import { canClaimRaw, rights } from '@/lib/tunas/domain'
 
 export function Claims() {
   const t = useTunas()
-  const blocked = t.busy || t.loading || !t.account || t.network !== 31337 || t.tx.phase === 'unknown_or_timeout'
+  const blocked = t.busy || t.loading || !t.account || t.network !== t.profile.chainId || t.tx.phase === 'unknown_or_timeout'
   return <div className="tunas-page mx-auto flex w-full max-w-[1184px] flex-1 flex-col gap-6 p-4 md:p-8"><div><h1 className="text-2xl font-semibold tracking-tight">Hak tersisa</h1><p className="mt-2 max-w-prose text-base leading-6 text-muted-foreground">Hak awal dan WETH yang dapat diredeem dihitung terpisah dari state chain.</p></div>
     <EnvironmentStatus />
     {!t.account && <div className="flex flex-wrap items-center justify-between gap-4 border-y py-4"><p className="text-sm">Hubungkan wallet untuk memeriksa kepemilikan dan payout.</p><Button onClick={t.connect}>Hubungkan wallet</Button></div>}
@@ -33,7 +33,7 @@ export function Claims() {
         }}>Kembalikan NFT</Button>}
         {s.wrapped && !s.settled && s.balance > 0n && !allHeld && <p className="text-sm text-muted-foreground">Unwrap tidak tersedia: hak holder lain tetap dilindungi. Seluruh outstanding supply harus berada di satu wallet.</p>}
         {s.settled && s.supply === 0n && <p className="text-sm">Seluruh receipt sudah diredeem.</p>}
-        <p className="text-sm text-muted-foreground">{raw ? 'NFT finalized dapat diklaim langsung dari Lido menjadi ETH, tanpa wrap. Pemilik NFT memegang seluruh hak atas payout aktual.' : 'Claim dan redeem receipt menghasilkan WETH. Persentase hak awal tetap memakai nominal issuance, meski holder lain sudah redeem.'}</p>
+        <p className="text-sm text-muted-foreground">{raw ? 'NFT finalized dapat diklaim langsung dari antrean menjadi ETH. Pemilik NFT memegang seluruh hak atas payout aktual.' : 'Claim dan redeem receipt menghasilkan WETH. Persentase hak awal tetap memakai nominal issuance, meski holder lain sudah redeem.'}</p>
       </CardContent></Card>
     })}</div><TransactionStatus />
   </div>

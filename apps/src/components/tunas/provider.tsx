@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { Address, Hash } from 'viem'
-import { actionCall, injectedWallet, loadDeployment, quoteSale, readSnapshot, sameAccount, verifyDeployment, verifyWalletDeployment,
+import { actionCall, deploymentProfile, injectedWallet, loadDeployment, quoteSale, readSnapshot, sameAccount, verifyDeployment, verifyWalletDeployment,
   type Action, type Deployment, type PendingTransaction, type Quote, type Snapshot } from '@/lib/tunas/client'
 import { bidIssue, canClaimRaw, nextSaleStep, salePreview } from '@/lib/tunas/domain'
 import { locateTransaction, replacementReason, type ReplacementReason } from '@/lib/tunas/recovery'
@@ -97,12 +97,12 @@ function useTunasState() {
   }
   async function switchNetwork() {
     try {
-      const wallet = injectedWallet()
-      try { await wallet.switchChain({ id: 31337 }) }
+      const wallet = injectedWallet(deployment)
+      try { await wallet.switchChain({ id: deploymentProfile.chainId }) }
       catch (reason) {
         if ((reason as { code?: number }).code !== 4902 && !/not.*added|unrecognized|4902/i.test(message(reason))) throw reason
-        await wallet.addChain({ chain: { ...wallet.chain, rpcUrls: { default: { http: ['http://127.0.0.1:8545'] } } } })
-        await wallet.switchChain({ id: 31337 })
+        await wallet.addChain({ chain: wallet.chain })
+        await wallet.switchChain({ id: deploymentProfile.chainId })
       }
       setNetwork(await wallet.getChainId()); setDraftVersion(value => value + 1); await refresh()
     } catch (reason) { setWalletError(message(reason)) }
@@ -112,10 +112,10 @@ function useTunasState() {
     setDraftVersion(value => value + 1); setTx({ phase: 'idle', message: '' }); void refresh()
   }
   async function walletGuard(expected: Address, d: Deployment) {
-    const wallet = injectedWallet()
+    const wallet = injectedWallet(d)
     const [accounts, id] = await Promise.all([wallet.getAddresses(), wallet.getChainId()])
     if (!sameAccount(accounts[0], expected) || !sameAccount(accountRef.current, expected)) throw new Error('Akun wallet berubah. Periksa ulang tindakan.')
-    if (id !== 31337) throw new Error('Hubungkan wallet ke fork lokal demo.')
+    if (id !== d.manifest.chainId) throw new Error('Hubungkan wallet ke ' + deploymentProfile.walletLabel + '.')
     await verifyDeployment(d)
     await verifyWalletDeployment(d)
     return wallet
@@ -247,7 +247,7 @@ function useTunasState() {
       if (!submitted) await refresh()
     } finally { busyRef.current = false; setBusy(false) }
   }
-  return { deployment, snapshot, account, network, loading, error, walletError, connecting, tx, busy, draftVersion,
+  return { deployment, snapshot, account, network, profile: deploymentProfile, loading, error, walletError, connecting, tx, busy, draftVersion,
     refresh, connect, switchNetwork, disconnect, execute, getQuote, recover }
 }
 const TunasContext = createContext<ReturnType<typeof useTunasState> | null>(null)

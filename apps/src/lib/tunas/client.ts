@@ -1,18 +1,23 @@
 import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
   getAddress, http, keccak256, type Abi, type Address, type EIP1193Provider, type Hash, type Hex } from 'viem'
-import { validateManifest, ZERO, type SaleState } from './domain'
+import { BASE_SEPOLIA_RPC, configuredEnvironment, deploymentProfiles, validateManifest, ZERO, type SaleState } from './domain'
 import { permitAbi, poolKey, quoterAbi, queueExtraAbi, saleCalldata } from './route'
 
-export const chain = defineChain({ id: 31337, name: 'Tunas local Ethereum fork',
+const environment = configuredEnvironment(process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT)
+export const deploymentProfile = deploymentProfiles[environment]
+const chain = (rpcUrl?: string) => defineChain({ id: deploymentProfile.chainId,
+  name: environment === 'base-sepolia' ? 'Base Sepolia' : 'Tunas local Ethereum fork',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: ['http://127.0.0.1:8545'] } } })
+  rpcUrls: { default: { http: [rpcUrl ?? (environment === 'base-sepolia' ? BASE_SEPOLIA_RPC : 'http://127.0.0.1:8545')] } },
+  blockExplorers: deploymentProfile.explorer ? { default: { name: 'BaseScan', url: deploymentProfile.explorer } } : undefined,
+})
 
 declare global { interface Window { ethereum?: EIP1193Provider } }
 
 export async function loadDeployment() {
-  const response = await fetch('/api/deployment/local.json', { cache: 'no-store' })
-  if (!response.ok) throw new Error('Deployment lokal belum tersedia.')
-  const manifest = validateManifest(await response.json())
+  const response = await fetch('/api/deployment/' + deploymentProfile.directory + deploymentProfile.manifest, { cache: 'no-store' })
+  if (!response.ok) throw new Error('Deployment ' + deploymentProfile.walletLabel + ' belum tersedia.')
+  const manifest = validateManifest(await response.json(), environment)
   const abis: Record<string, Abi> = {}
   await Promise.all(Object.entries(manifest.build.abis).map(async ([name, entry]) => {
     const file = await fetch('/api/deployment/' + entry.file, { cache: 'no-store' })
@@ -22,21 +27,25 @@ export async function loadDeployment() {
     if (hash !== entry.sha256) throw new Error('ABI tidak cocok dengan deployment.')
     abis[name] = JSON.parse(new TextDecoder().decode(bytes))
   }))
-  const client = createPublicClient({ chain, transport: http(manifest.rpcUrl, { timeout: 20000, retryCount: 0 }), pollingInterval: 1000 })
+  const client = createPublicClient({ chain: chain(manifest.rpcUrl),
+    transport: http(manifest.rpcUrl, { batch: environment === 'base-sepolia' ? { batchSize: 10 } : false, timeout: 20000, retryCount: 0 }),
+    pollingInterval: environment === 'base-sepolia' ? 2000 : 1000 })
   return { manifest, abis, client }
 }
 export type Deployment = Awaited<ReturnType<typeof loadDeployment>>
 export async function verifyDeployment(d: Deployment, walletRpc?: Pick<Deployment['client'], 'getChainId' | 'getBlock' | 'getTransactionReceipt' | 'getCode'>) {
   const { manifest: m } = d
   const client = walletRpc || d.client
-  if (await client.getChainId() !== m.chainId) throw new Error('RPC bukan fork lokal demo.')
+  if (await client.getChainId() !== m.chainId) throw new Error('Chain ID RPC berbeda dari manifest.')
   const [fork, anchor, receipt] = await Promise.all([
-    client.getBlock({ blockNumber: BigInt(m.forkBlockNumber) }),
+    m.environment === 'local-fork' ? client.getBlock({ blockNumber: BigInt(m.forkBlockNumber) }) : null,
     client.getBlock({ blockNumber: BigInt(m.deploymentBlockNumber) }),
     client.getTransactionReceipt({ hash: m.deploymentId }),
   ])
-  if (fork.hash !== m.forkBlockHash || anchor.hash !== m.deploymentBlockHash || receipt.status !== 'success')
-    throw new Error('Deployment berubah setelah reset. Muat ulang konfigurasi.')
+  if ((m.environment === 'local-fork' && fork?.hash !== m.forkBlockHash) ||
+      (m.environment === 'base-sepolia' && receipt.blockHash !== m.deploymentBlockHash) ||
+      anchor.hash !== m.deploymentBlockHash || receipt.status !== 'success')
+    throw new Error('Blok atau transaksi deployment berbeda dari manifest.')
   await Promise.all(Object.entries(m.contracts).map(async ([name, address]) => {
     const code = await client.getCode({ address })
     if (!code || keccak256(code) !== m.codeHashes[name]) throw new Error('Bytecode ' + name + ' berbeda dari manifest.')
@@ -132,15 +141,15 @@ export async function actionCall(d: Deployment, action: Action, s: RequestState,
   if (action === 'claim') return core('claim', [hints[0]])
   return { to: c.queue, data: encodeFunctionData({ abi: queueExtraAbi, functionName: 'claimWithdrawals', args: [[BigInt(s.requestId)], hints] }) }
 }
-export function injectedWallet() {
+export function injectedWallet(d?: Deployment | null) {
   if (!window.ethereum) throw new Error('Wallet Ethereum belum tersedia di browser.')
-  return createWalletClient({ chain, transport: custom(window.ethereum) })
+  return createWalletClient({ chain: chain(d?.manifest.rpcUrl), transport: custom(window.ethereum) })
 }
 export async function verifyWalletDeployment(d: Deployment) {
   if (!window.ethereum) throw new Error('Wallet belum terhubung.')
-  const walletRpc = createPublicClient({ chain, transport: custom(window.ethereum) })
+  const walletRpc = createPublicClient({ chain: d.client.chain, transport: custom(window.ethereum) })
   try { await verifyDeployment(d, walletRpc) }
-  catch { throw new Error('Deployment pada RPC wallet berbeda atau belum dapat diperiksa. Gunakan fork lokal yang sama dengan aplikasi.') }
+  catch { throw new Error('Deployment pada RPC wallet berbeda atau belum dapat diperiksa. Gunakan ' + deploymentProfile.walletLabel + ' yang sama dengan aplikasi.') }
 }
 export function sameAccount(a?: string, b?: string) { return Boolean(a && b && a.toLowerCase() === b.toLowerCase()) }
 export function checksum(address: string) { return getAddress(address) }

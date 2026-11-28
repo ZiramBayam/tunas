@@ -54,29 +54,50 @@ export function nextSaleStep(s: SaleState, units: bigint, quoted: boolean): Sale
   if (s.permitAmount < units || s.permitExpiry <= s.now) return 'approvePermit'
   return quoted ? 'sell' : 'quote'
 }
-export type Manifest = {
-  schemaVersion: number; environment: string; chainId: number; upstreamChainId: number
-  forkBlockNumber: string; forkBlockHash: `0x${string}`; deploymentId: `0x${string}`
+export const deploymentProfiles = {
+  'local-fork': { chainId: 31337, label: 'Fork lokal Ethereum', walletLabel: 'fork lokal demo', switchLabel: 'fork lokal',
+    directory: '', manifest: 'local.json', explorer: null },
+  'base-sepolia': { chainId: 84532, label: 'Sepolia Demo', walletLabel: 'Base Sepolia', switchLabel: 'Base Sepolia',
+    directory: 'base-sepolia/', manifest: 'manifest.json', explorer: 'https://sepolia.basescan.org' },
+} as const
+export type DeploymentEnvironment = keyof typeof deploymentProfiles
+export const BASE_SEPOLIA_RPC = 'https://sepolia.base.org'
+export const deploymentAbiFile = /^abi\/[A-Za-z][A-Za-z0-9]*\.[a-f0-9]{64}\.json$/
+export function configuredEnvironment(value: string | undefined): DeploymentEnvironment {
+  if (!value || value === 'local-fork') return 'local-fork'
+  if (value === 'base-sepolia') return value
+  throw new Error('NEXT_PUBLIC_TUNAS_DEPLOYMENT tidak valid.')
+}
+
+type Manifest = {
+  schemaVersion: number; chainId: number; deploymentId: `0x${string}`
   deploymentBlockNumber: string; deploymentBlockHash: `0x${string}`; rpcUrl: string
   contracts: Record<string, `0x${string}`>; codeHashes: Record<string, `0x${string}`>
   receipts: { scene: string; requestId: string; receipt: `0x${string}` }[]
   build: { abis: Record<string, { file: string; sha256: string }> }
   transactions?: Record<string, { hash: string; blockNumber: string; gasUsed: string; status: number }>
-}
-export function validateManifest(value: unknown): Manifest {
+} & ({ environment: 'local-fork'; upstreamChainId: number; forkBlockNumber: string; forkBlockHash: `0x${string}` }
+  | { environment: 'base-sepolia' })
+export function validateManifest(value: unknown, environment: DeploymentEnvironment = 'local-fork'): Manifest {
   const m = value as Manifest
+  const profile = deploymentProfiles[environment]
   const address = /^0x[\da-fA-F]{40}$/
   const hash = /^0x[\da-fA-F]{64}$/
-  if (!m || m.schemaVersion !== 1 || m.environment !== 'local-fork' || m.chainId !== 31337 ||
-      m.upstreamChainId !== 1 || m.forkBlockNumber !== '26426211' || !hash.test(m.forkBlockHash) ||
+  if (!m || m.schemaVersion !== 1 || m.environment !== environment || m.chainId !== profile.chainId ||
       !hash.test(m.deploymentId) || !hash.test(m.deploymentBlockHash) || !/^\d+$/.test(m.deploymentBlockNumber) ||
-      !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(m.rpcUrl) || !Array.isArray(m.receipts) || !m.build?.abis)
+      !Array.isArray(m.receipts) || !m.build?.abis)
+    throw new Error('Manifest tidak cocok dengan ' + profile.walletLabel + '.')
+  if (m.environment === 'local-fork' && (m.upstreamChainId !== 1 || m.forkBlockNumber !== '26426211' ||
+      !hash.test(m.forkBlockHash) || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(m.rpcUrl)))
     throw new Error('Manifest tidak cocok dengan fork lokal demo.')
+  if (m.environment === 'base-sepolia' && m.rpcUrl !== BASE_SEPOLIA_RPC)
+    throw new Error('RPC Base Sepolia pada manifest tidak valid.')
   for (const name of ['queue', 'weth', 'hook', 'factory', 'implementation', 'poolManager', 'quoter', 'router', 'permit2']) {
     if (!address.test(m.contracts?.[name]) || !hash.test(m.codeHashes?.[name])) throw new Error('Identitas kontrak tidak valid.')
   }
   for (const item of m.receipts) if (!address.test(item.receipt) || !/^\d+$/.test(item.requestId)) throw new Error('Receipt manifest tidak valid.')
-  for (const entry of Object.values(m.build.abis)) if (!/^abi\/[A-Za-z][A-Za-z0-9]*\.[a-f0-9]{64}\.json$/.test(entry.file) ||
+  for (const entry of Object.values(m.build.abis)) if (!entry.file.startsWith(profile.directory) ||
+      !deploymentAbiFile.test(entry.file.slice(profile.directory.length)) ||
       !/^[a-f0-9]{64}$/.test(entry.sha256) || !entry.file.endsWith('.' + entry.sha256 + '.json')) throw new Error('ABI manifest tidak valid.')
   return m
 }

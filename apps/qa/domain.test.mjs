@@ -68,3 +68,19 @@ test('raw finalized claim remains available after unwrap permanently closes the 
   assert.equal(canClaimRaw({...raw,owner:false}),false)
   assert.equal(canClaimRaw({...raw,finalized:false}),false)
 })
+
+test('Base Sepolia requires its own profile, public RPC and ABI paths',()=>{
+  const hash='0x'+'22'.repeat(32), address='0x'+'22'.repeat(20)
+  const names=['queue','weth','hook','factory','implementation','poolManager','quoter','router','permit2']
+  const m={schemaVersion:1,environment:'base-sepolia',chainId:84532,
+    deploymentId:hash,deploymentBlockNumber:'123',deploymentBlockHash:hash,
+    rpcUrl:'https://sepolia.base.org',contracts:Object.fromEntries(names.map(n=>[n,address])),
+    codeHashes:Object.fromEntries(names.map(n=>[n,hash])),
+    receipts:[{scene:'pending',requestId:'1',receipt:address}],
+    build:{abis:{poolManager:{file:'base-sepolia/abi/IV4PoolManager.'+hash.slice(2)+'.json',sha256:hash.slice(2)}}}}
+  assert.equal(validateManifest(m,'base-sepolia'),m)
+  assert.throws(()=>validateManifest(m,'local-fork'))
+  assert.throws(()=>validateManifest({...m,chainId:8453},'base-sepolia'))
+  assert.throws(()=>validateManifest({...m,rpcUrl:'https://sepolia.base.org@localhost'},'base-sepolia'))
+  assert.throws(()=>validateManifest({...m,build:{abis:{mock:{...m.build.abis.poolManager,file:m.build.abis.poolManager.file.replace('base-sepolia/','')}}}},'base-sepolia'))
+})

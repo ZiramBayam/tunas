@@ -29,7 +29,7 @@ export function CashOut() {
   const issue = s ? bidIssue(s) : null
   const quoteValid = Boolean(quote && s && units !== null && quote.deploymentId === t.deployment?.manifest.deploymentId && quote.units === units && quote.price === s.price && quote.until === s.until && quote.receipt.toLowerCase() === s.receipt.toLowerCase())
   const step = s && units !== null ? nextSaleStep(s, units, quoteValid) : null
-  const blocked = t.busy || t.loading || !t.snapshot || t.network !== 31337 || t.tx.phase === 'unknown_or_timeout'
+  const blocked = t.busy || t.loading || !t.snapshot || t.network !== t.profile.chainId || t.tx.phase === 'unknown_or_timeout'
   const owned = s ? (s.wrapped && !s.closed ? s.balance : s.owner && !s.claimed ? s.rawNominal : 0n) : 0n
   const maximum = s ? (s.remaining < (s.wrapped ? s.balance : s.nominal) ? s.remaining : s.wrapped ? s.balance : s.nominal) : 0n
   const retained = preview && s ? rights(preview.retained, s.nominal, s.supply, s.wrapperWeth, false).originalBps : null
@@ -47,8 +47,8 @@ export function CashOut() {
     if (step === 'sell') setQuote(null)
   }
   return <div className="tunas-page mx-auto flex w-full max-w-[1184px] flex-1 flex-col gap-6 p-4 md:p-8">
-    <div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">Cairkan sebagian</h1><p className="mt-2 max-w-prose text-base leading-6 text-muted-foreground">Jual sebagian hak withdrawal Lido untuk WETH. Sisa hak tetap milikmu.</p></div>
-      <label className="flex items-center gap-2 text-sm">Request<span className="relative"><select className="h-12 max-w-full appearance-none rounded-lg border border-input bg-card pl-4 pr-12 text-base" value={s?.requestId || ''} disabled={!t.snapshot || t.busy} onChange={event => { setSelected(event.target.value); setQuote(null); setInput('') }}>{!t.snapshot && <option value="">Belum tersedia</option>}{t.snapshot?.requests.map(item => <option key={item.requestId} value={item.requestId}>#{item.requestId} · {item.scene === 'pending' ? 'Pending' : 'Historical'}</option>)}</select><ChevronDownIcon className="pointer-events-none absolute right-4 top-4 size-4" /></span></label>
+    <div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">Cairkan sebagian</h1><p className="mt-2 max-w-prose text-base leading-6 text-muted-foreground">Jual sebagian hak withdrawal {t.profile.explorer ? 'mock Lido' : 'Lido'} untuk WETH. Sisa hak tetap milikmu.</p></div>
+      <label className="flex items-center gap-2 text-sm">Request<span className="relative"><select className="h-12 max-w-full appearance-none rounded-lg border border-input bg-card pl-4 pr-12 text-base" value={s?.requestId || ''} disabled={!t.snapshot || t.busy} onChange={event => { setSelected(event.target.value); setQuote(null); setInput('') }}>{!t.snapshot && <option value="">Belum tersedia</option>}{t.snapshot?.requests.map(item => <option key={item.requestId} value={item.requestId}>#{item.requestId} · {item.scene === 'pending' ? 'Pending' : item.scene === 'finalized' ? 'Finalized' : 'Historical'}</option>)}</select><ChevronDownIcon className="pointer-events-none absolute right-4 top-4 size-4" /></span></label>
     </div>
     <EnvironmentStatus />
     <dl className="grid grid-cols-2 gap-x-4 gap-y-4 border-y py-4 sm:grid-cols-3" aria-label="Ringkasan request">
