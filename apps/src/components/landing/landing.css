@@ -18,6 +18,7 @@
   :where(.tunas-landing) .nav { display: flex; min-height: 74px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
   :where(.tunas-landing) .nav nav { display: flex; align-items: center; gap: 28px; }
   :where(.tunas-landing) .navlink { font-size: 14px; font-weight: 650; padding-block: 11px; }
+  :where(.tunas-landing) .navlink:hover, :where(.tunas-landing) .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
   :where(.tunas-landing) .button {
     display: inline-flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 19px;
     width: fit-content; padding: 10px 16px; border: 1px solid var(--ink); border-radius: 2px;
@@ -30,6 +31,7 @@
     column-gap: clamp(34px, 5.2vw, 92px);
   }
   :where(.tunas-landing) .hero { grid-column: 1; padding: clamp(88px, 10vw, 164px) 0 120px; min-height: min(740px, 83vh); }
+  :where(.tunas-landing) .eyebrow { color: var(--muted); font-size: 13px; font-weight: 700; }
   :where(.tunas-landing) h1 { margin-top: 26px; font: 400 clamp(65px, 7.85vw, 128px)/.87 var(--editorial); letter-spacing: -.038em; }
   :where(.tunas-landing) h1 span, :where(.tunas-landing) h1 i { display: block; }
   :where(.tunas-landing) h1 i { font-weight: 400; }
@@ -141,6 +143,50 @@
     font-size: clamp(24px,2.7vw,38px); line-height: 1; letter-spacing: -.06em;
     font-weight: 650; font-variant-numeric: tabular-nums;
   }
+  :where(.tunas-landing) .close { background: var(--ink); color: var(--paper); padding: clamp(54px, 7vw, 102px) 0 24px; }
+  :where(.tunas-landing) .close-main { padding-bottom: clamp(42px, 5vw, 75px); }
+  :where(.tunas-landing) .close .lede { margin: 14px 0 clamp(24px, 3.5vw, 48px); color: #c5d6c4; }
+  :where(.tunas-landing) .example {
+    display: grid;
+    grid-template-columns: minmax(0, 3.4fr) minmax(200px, 1fr);
+    color: var(--ink);
+    border-radius: 5px;
+  }
+  :where(.tunas-landing) .example-body {
+    background: var(--paper);
+    padding: clamp(18px, 2.8vw, 40px);
+    border-radius: 5px 0 0 5px;
+  }
+  :where(.tunas-landing) .example-title { font-size: 14px; font-weight: 700; margin-bottom: 16px; }
+  :where(.tunas-landing) .example dl { display: grid; grid-template-columns: 1.3fr 1fr; gap: clamp(10px, 3vw, 48px); }
+  :where(.tunas-landing) .example dt { font-size: clamp(11px, 1.1vw, 15px); color: #375344; }
+  :where(.tunas-landing) .example dd {
+    margin-top: 4px; font-size: clamp(26px, 5.5vw, 79px); line-height: .96;
+    font-weight: 670; letter-spacing: -.075em; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  :where(.tunas-landing) .example dd small { font-size: clamp(9px, 1.35vw, 16px); letter-spacing: 0; }
+  :where(.tunas-landing) .ticket-action {
+    position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 20px clamp(18px, 2.6vw, 38px); min-height: 63px; border: 0; border-radius: 0 5px 5px 0;
+    color: var(--ink); background: var(--acid); cursor: pointer; text-align: left;
+    font-size: clamp(19px, 2.2vw, 31px); font-weight: 680; letter-spacing: -.045em;
+    transition: background-color .2s;
+  }
+  :where(.tunas-landing) .ticket-action:is(:hover, :focus-visible) { background: #f0f8cc; }
+  :where(.tunas-landing) .ticket-action .arrow { font-size: clamp(23px, 2.7vw, 40px); }
+  :where(.tunas-landing) .ticket-action::before {
+    content: ""; position: absolute; inset: 0 auto 0 -5px; width: 10px; pointer-events: none;
+    background: radial-gradient(circle, var(--ink) 3.25px, transparent 3.75px) 0 50% / 10px 12px repeat-y;
+  }
+  :where(.tunas-landing) .close footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 21px; border-top: 1px solid #647b6b; }
+  :where(.tunas-landing) .close footer small { color: #c5d6c4; }
+  :where(.tunas-landing) .close :focus-visible { outline-color: var(--acid); }
+  :where(.tunas-landing) .text-link { padding: 10px 0; }
+  :where(.tunas-landing) dialog { margin:auto; width: min(calc(100% - 32px), 470px); max-height: calc(100dvh - 24px); padding: 24px; border: 1px solid var(--ink); background: var(--base); color: var(--ink); }
+  :where(.tunas-landing) dialog::backdrop { background: #0c281dbb; }
+  :where(.tunas-landing) dialog .heading { margin: 10px 0 12px; font-size: 44px; }
+  :where(.tunas-landing) dialog .numbers { margin-top: 20px; }
+  :where(.tunas-landing) dialog form { margin-top: 20px; }
   @media (max-width: 800px) {
     :where(.tunas-landing) .experience { display: block; }
     :where(.tunas-landing) .hero { min-height: 0; padding: 46px 0 28px; }
@@ -160,10 +206,20 @@
     :where(.tunas-landing) .navlink { display: none; }
     :where(.tunas-landing) .nav .button { padding: 7px 11px; min-height: 44px; font-size: 13px; gap: 9px; }
     :where(.tunas-landing) .wordmark { font-size: 25px; }
+    :where(.tunas-landing) .example { grid-template-columns: 1fr; }
+    :where(.tunas-landing) .example-body { border-radius: 5px 5px 0 0; }
+    :where(.tunas-landing) .ticket-action { border-radius: 0 0 5px 5px; }
+    :where(.tunas-landing) .ticket-action::before {
+      inset: -5px 0 auto; width: auto; height: 10px;
+      background-size: 12px 10px; background-position: 50% 0; background-repeat: repeat-x;
+    }
     :where(.tunas-landing) .stage > img { object-position: 52% 53%; }
+    :where(.tunas-landing) .close footer { align-items: baseline; }
+    :where(.tunas-landing) .close footer small { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     :where(.tunas-landing) .stage > img { transform: none; }
+    :where(.tunas-landing) .ticket-action { transition: none; }
     :where(.tunas-landing) .receipt { translate: -50% -50%; transform: none; }
   }
 
@@ -189,6 +245,9 @@
   :where(.tunas-landing) .heading { font: 550 clamp(48px,5.45vw,84px)/.91 var(--ui); letter-spacing:-.08em;}
   :where(.tunas-landing) .simulator .heading { font-size:clamp(48px,4.9vw,75px); }
   :where(.tunas-landing) .numbers dd, :where(.tunas-landing) .range-top output { font-family:var(--ui); font-weight:600; }
+  :where(.tunas-landing) .close .wordmark { font-size: clamp(45px, 9.8vw, 152px); letter-spacing: -.085em; }
+  :where(.tunas-landing) .close footer { align-items:end; }
+  :where(.tunas-landing) dialog .button { background:var(--ink); color:var(--paper); }
   .lenis.lenis-smooth { scroll-behavior:auto!important; }
   .lenis.lenis-stopped:not(.lenis-autoToggle) { overflow:clip; }
 
@@ -211,6 +270,7 @@
     :where(.tunas-landing) .chapter-time { margin: 10px 0 13px; }
     :where(.tunas-landing) .chapter h3 { margin-top: 16px; }
     :where(.tunas-landing) .chapter-result { margin-top: 14px; padding-top: 10px; }
+    :where(.tunas-landing) .close footer small { display:none; }
   }
   @media(max-width:670px) and (max-height:700px) {
     :where(.tunas-landing) .visual .stage { height:calc(var(--frame-height) - var(--transition) * (var(--frame-height) - 174px)); }
@@ -218,6 +278,7 @@
 
 .tunas-landing .skip { position: absolute; z-index: 3; top: 8px; left: 8px; padding: 10px; background: var(--paper); transform: translateY(-160%); }
 .tunas-landing .skip:focus { transform: none; }
+.tunas-landing dialog form { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .tunas-landing .experience { grid-template-rows: auto auto; }
 .tunas-landing .visual { grid-row: 2; height: auto; }

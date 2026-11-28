@@ -1,13 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { type CSSProperties, useState } from "react";
+import Link from "next/link";
+import { type CSSProperties, useRef, useState } from "react";
 import "./landing.css";
 
 const percentage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const weth = new Intl.NumberFormat("en", { maximumFractionDigits: 4 });
 
 export default function Landing() {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [sold, setSold] = useState(10);
   const soldLabel = percentage.format(sold) + "%";
   const keptLabel = percentage.format(100 - sold) + "%";
@@ -22,6 +24,7 @@ export default function Landing() {
           <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
           <nav aria-label="Main">
             <a className="navlink" href="#payout">How payout works</a>
+            <a className="button" href="#demo">View demo <span className="arrow" aria-hidden="true">↘</span></a>
           </nav>
         </div>
       </header>
@@ -82,7 +85,45 @@ export default function Landing() {
             </div>
           </div>
         </section>
+        <section className="close" id="demo" aria-labelledby="demo-title">
+          <div className="layout">
+            <div className="close-main">
+              <h2 className="heading" id="demo-title">Before you sell.</h2>
+              <p className="lede">Check what the bid would pay and how much of the withdrawal right you’d keep.</p>
+              <div className="example">
+                <div className="example-body">
+                  <p className="example-title">Example bid</p>
+                  <dl>
+                    <div><dt>Estimated payment</dt><dd><span data-payment>{paymentLabel}</span> <small>WETH</small></dd></div>
+                    <div><dt>Withdrawal right kept</dt><dd data-kept>{keptLabel}</dd></div>
+                  </dl>
+                </div>
+                <button className="ticket-action" id="open-review" type="button" onClick={() => dialog.current?.showModal()}>
+                  Review bid <span className="arrow" aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+            <footer>
+              <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
+              <small>Local Ethereum fork demo</small>
+              <a className="text-link" href="#top">Back to top ↑</a>
+            </footer>
+          </div>
+        </section>
       </main>
+      <dialog ref={dialog} id="review" aria-labelledby="review-title">
+        <p className="eyebrow">Demo review</p>
+        <h2 className="heading" id="review-title">Your example bid.</h2>
+        <p>You’re selling <strong data-sold>{soldLabel}</strong> of a 100-unit withdrawal right at an example rate of 0.995 WETH per unit.</p>
+        <dl className="numbers">
+          <div><dt>Estimated payment</dt><dd><span data-payment>{paymentLabel}</span> <small>WETH</small></dd></div>
+          <div><dt>Withdrawal right kept</dt><dd data-kept>{keptLabel}</dd></div>
+        </dl>
+        <form method="dialog">
+          <button className="button">Close review</button>
+          <Link className="button" href="/app" onClick={() => dialog.current?.close()}>Open app ↗</Link>
+        </form>
+      </dialog>
     </div>
   );
 }
