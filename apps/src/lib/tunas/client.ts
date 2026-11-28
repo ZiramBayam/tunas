@@ -1,15 +1,18 @@
 import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
   getAddress, http, keccak256, type Abi, type Address, type EIP1193Provider, type Hash, type Hex } from 'viem'
+import { baseSepolia } from 'viem/chains'
 import { BASE_SEPOLIA_RPC, configuredEnvironment, deploymentProfiles, validateManifest, ZERO, type SaleState } from './domain'
 import { permitAbi, poolKey, quoterAbi, queueExtraAbi, saleCalldata } from './route'
 
 const environment = configuredEnvironment(process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT)
 export const deploymentProfile = deploymentProfiles[environment]
+const onBaseSepolia = environment === 'base-sepolia'
 const chain = (rpcUrl?: string) => defineChain({ id: deploymentProfile.chainId,
-  name: environment === 'base-sepolia' ? 'Base Sepolia' : 'Tunas local Ethereum fork',
+  name: onBaseSepolia ? 'Base Sepolia' : 'Tunas local Ethereum fork',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [rpcUrl ?? (environment === 'base-sepolia' ? BASE_SEPOLIA_RPC : 'http://127.0.0.1:8545')] } },
+  rpcUrls: { default: { http: [rpcUrl ?? (onBaseSepolia ? BASE_SEPOLIA_RPC : 'http://127.0.0.1:8545')] } },
   blockExplorers: deploymentProfile.explorer ? { default: { name: 'BaseScan', url: deploymentProfile.explorer } } : undefined,
+  contracts: onBaseSepolia ? { multicall3: baseSepolia.contracts.multicall3 } : undefined,
 })
 
 declare global { interface Window { ethereum?: EIP1193Provider } }
@@ -28,8 +31,10 @@ export async function loadDeployment() {
     abis[name] = JSON.parse(new TextDecoder().decode(bytes))
   }))
   const client = createPublicClient({ chain: chain(manifest.rpcUrl),
-    transport: http(manifest.rpcUrl, { batch: environment === 'base-sepolia' ? { batchSize: 10 } : false, timeout: 20000, retryCount: 0 }),
-    pollingInterval: environment === 'base-sepolia' ? 2000 : 1000 })
+    batch: { multicall: onBaseSepolia },
+    transport: http(manifest.rpcUrl, { batch: onBaseSepolia ? { batchSize: 10 } : false, timeout: 20000,
+      retryCount: onBaseSepolia ? 2 : 0, retryDelay: 1200 }),
+    pollingInterval: onBaseSepolia ? 2000 : 1000 })
   return { manifest, abis, client }
 }
 export type Deployment = Awaited<ReturnType<typeof loadDeployment>>
