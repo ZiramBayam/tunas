@@ -11,7 +11,8 @@ export function mountLandingMotion(root: HTMLDivElement) {
   const grid = root.querySelector<HTMLElement>(".tiles");
   const visual = stage?.parentElement;
   const experience = root.querySelector(".experience");
-  if (!stage || !split || !grid || !visual || !experience) return;
+  const closing = root.querySelector(".close");
+  if (!stage || !split || !grid || !visual || !experience || !closing) return;
 
   gsap.registerPlugin(ScrollTrigger);
   const media = gsap.matchMedia();
@@ -83,6 +84,17 @@ export function mountLandingMotion(root: HTMLDivElement) {
       "--transition": 1, ease: "power1.inOut", onUpdate: alignReceipt,
       scrollTrigger: { ...handoff, scrub: true },
     });
+    root.querySelectorAll(".chapter").forEach((chapter, index) => {
+      gsap.fromTo(chapter.querySelector("img"), { scale: 1.065, yPercent: index === 1 ? -3 : 3 }, {
+        scale: 1, yPercent: 0, ease: "none",
+        scrollTrigger: { id: `payout-${index + 1}`, trigger: chapter, start: "top 94%", end: "top 37%", scrub: true },
+      });
+    });
+    gsap.fromTo(closing.querySelector(".example"), { y: 21 }, {
+      y: 0, ease: "power2.out",
+      scrollTrigger: { id: "bid-reveal", trigger: closing, start: "top 86%", end: "top 47%", scrub: true },
+    });
+
     function navigate(event: MouseEvent) {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       if (!(event.target instanceof Element)) return;
