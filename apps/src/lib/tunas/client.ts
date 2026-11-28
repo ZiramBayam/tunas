@@ -1,0 +1,149 @@
+import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
+  getAddress, http, keccak256, type Abi, type Address, type EIP1193Provider, type Hash, type Hex } from 'viem'
+import { validateManifest, ZERO, type SaleState } from './domain'
+import { permitAbi, poolKey, quoterAbi, queueExtraAbi, saleCalldata } from './route'
+
+export const chain = defineChain({ id: 31337, name: 'Tunas local Ethereum fork',
+  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: ['http://127.0.0.1:8545'] } } })
+
+declare global { interface Window { ethereum?: EIP1193Provider } }
+
+export async function loadDeployment() {
+  const response = await fetch('/api/deployment/local.json', { cache: 'no-store' })
+  if (!response.ok) throw new Error('Deployment lokal belum tersedia.')
+  const manifest = validateManifest(await response.json())
+  const abis: Record<string, Abi> = {}
+  await Promise.all(Object.entries(manifest.build.abis).map(async ([name, entry]) => {
+    const file = await fetch('/api/deployment/' + entry.file, { cache: 'no-store' })
+    if (!file.ok) throw new Error('ABI deployment belum tersedia.')
+    const bytes = await file.arrayBuffer()
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(v => v.toString(16).padStart(2, '0')).join('')
+    if (hash !== entry.sha256) throw new Error('ABI tidak cocok dengan deployment.')
+    abis[name] = JSON.parse(new TextDecoder().decode(bytes))
+  }))
+  const client = createPublicClient({ chain, transport: http(manifest.rpcUrl, { timeout: 20000, retryCount: 0 }), pollingInterval: 1000 })
+  return { manifest, abis, client }
+}
+export type Deployment = Awaited<ReturnType<typeof loadDeployment>>
+export async function verifyDeployment(d: Deployment, walletRpc?: Pick<Deployment['client'], 'getChainId' | 'getBlock' | 'getTransactionReceipt' | 'getCode'>) {
+  const { manifest: m } = d
+  const client = walletRpc || d.client
+  if (await client.getChainId() !== m.chainId) throw new Error('RPC bukan fork lokal demo.')
+  const [fork, anchor, receipt] = await Promise.all([
+    client.getBlock({ blockNumber: BigInt(m.forkBlockNumber) }),
+    client.getBlock({ blockNumber: BigInt(m.deploymentBlockNumber) }),
+    client.getTransactionReceipt({ hash: m.deploymentId }),
+  ])
+  if (fork.hash !== m.forkBlockHash || anchor.hash !== m.deploymentBlockHash || receipt.status !== 'success')
+    throw new Error('Deployment berubah setelah reset. Muat ulang konfigurasi.')
+  await Promise.all(Object.entries(m.contracts).map(async ([name, address]) => {
+    const code = await client.getCode({ address })
+    if (!code || keccak256(code) !== m.codeHashes[name]) throw new Error('Bytecode ' + name + ' berbeda dari manifest.')
+  }))
+}
+export type RequestState = SaleState & {
+  requestId: string; receipt: Address; scene: string; sourceOwner: Address
+  rawNominal: bigint; walletBalance: bigint | null; wrapperWeth: bigint; inventory: bigint
+}
+export type Snapshot = { requests: RequestState[]; cash: bigint; committed: bigint; free: bigint; now: bigint
+  walletEth: bigint | null; walletWeth: bigint | null; block: bigint }
+export async function readSnapshot(d: Deployment, account?: Address): Promise<Snapshot> {
+  await verifyDeployment(d)
+  const { client, manifest: m, abis } = d
+  const block = await client.getBlock()
+  const read = async <T>(address: Address, abi: Abi, functionName: string, args: readonly unknown[] = []): Promise<T> =>
+    await client.readContract({ address, abi, functionName, args, blockNumber: block.number }) as T
+  const [cash, committed, walletEth, walletWeth, requests] = await Promise.all([
+    read<bigint>(m.contracts.hook, abis.hook, 'cash'), read<bigint>(m.contracts.hook, abis.hook, 'totalReserved'),
+    account ? client.getBalance({ address: account, blockNumber: block.number }) : null,
+    account ? read<bigint>(m.contracts.weth, abis.weth, 'balanceOf', [account]) : null,
+    Promise.all(m.receipts.map(async scene => {
+      const receipt = scene.receipt
+      const code = await client.getCode({ address: receipt, blockNumber: block.number })
+      const expected = '0x363d3d373d3d3d363d73' + m.contracts.implementation.slice(2).toLowerCase() + '5af43d82803e903d91602b57fd5bf3'
+      if (code?.toLowerCase() !== expected) throw new Error('Receipt clone tidak cocok deployment.')
+      const core = <T>(name: string, args: readonly unknown[] = []) => read<T>(receipt, abis.implementation, name, args)
+      const [registered, boundQueue, boundWeth, id, status, bid, wrapped, closed, settled, nominal, supply, balance, wrapperWeth, inventory] = await Promise.all([
+        read<boolean>(m.contracts.factory, abis.factory, 'created', [receipt]), core<Address>('queue'), core<Address>('weth'), core<bigint>('requestId'),
+        read<{ amountOfStETH: bigint; owner: Address; isFinalized: boolean; isClaimed: boolean }[]>(m.contracts.queue, abis.queue, 'getWithdrawalStatus', [[BigInt(scene.requestId)]]),
+        read<readonly [bigint, bigint, bigint, bigint]>(m.contracts.hook, abis.hook, 'bids', [receipt]),
+        core<boolean>('wrapped'), core<boolean>('closed'), core<boolean>('settled'), core<bigint>('nominal'), core<bigint>('totalSupply'),
+        account ? core<bigint>('balanceOf', [account]) : null,
+        read<bigint>(m.contracts.weth, abis.weth, 'balanceOf', [receipt]),
+        read<bigint>(m.contracts.poolManager, abis.poolManager, 'balanceOf', [m.contracts.hook, BigInt(receipt)]),
+      ])
+      if (!registered || id.toString() !== scene.requestId || boundQueue.toLowerCase() !== m.contracts.queue.toLowerCase() || boundWeth.toLowerCase() !== m.contracts.weth.toLowerCase())
+        throw new Error('Binding receipt tidak cocok deployment.')
+      const source = status[0]
+      if (!source || source.amountOfStETH <= 0n) throw new Error('Status source tidak dapat diperiksa.')
+      if (wrapped && !closed && !settled && !source.isClaimed && source.owner.toLowerCase() !== receipt.toLowerCase())
+        throw new Error('Custody NFT tidak sesuai wrapper.')
+      let nftApproved = false, receiptAllowance = 0n, permitAmount = 0n, permitExpiry = 0n
+      if (account) {
+        if (!wrapped && !source.isClaimed) {
+          const [specific, all] = await Promise.all([
+            read<Address>(m.contracts.queue, queueExtraAbi, 'getApproved', [BigInt(scene.requestId)]),
+            read<boolean>(m.contracts.queue, queueExtraAbi, 'isApprovedForAll', [account, receipt]),
+          ])
+          nftApproved = all || specific.toLowerCase() === receipt.toLowerCase()
+        }
+        receiptAllowance = await core<bigint>('allowance', [account, m.contracts.permit2])
+        const permit = await read<readonly [bigint, number, number]>(m.contracts.permit2, permitAbi, 'allowance', [account, receipt, m.contracts.router])
+        permitAmount = permit[0]; permitExpiry = BigInt(permit[1])
+      }
+      return { requestId: scene.requestId, receipt, scene: scene.scene, sourceOwner: source.owner,
+        price: bid[0], remaining: bid[1], cash: bid[2], until: BigInt(bid[3]), now: block.timestamp,
+        finalized: source.isFinalized, claimed: source.isClaimed, closed, settled, wrapped,
+        nominal: nominal || source.amountOfStETH, rawNominal: source.amountOfStETH, supply, balance: balance ?? 0n,
+        walletBalance: balance, owner: Boolean(account && source.owner.toLowerCase() === account.toLowerCase()),
+        nftApproved, receiptAllowance, permitAmount, permitExpiry, wrapperWeth, inventory }
+    })),
+  ])
+  if (committed > cash) throw new Error('Kas reserve tidak sesuai komitmen.')
+  return { cash, committed, free: cash - committed, walletEth, walletWeth, requests, now: block.timestamp, block: block.number }
+}
+export type Quote = { output: bigint; gas: bigint; units: bigint; price: bigint; until: bigint; receipt: Address; deploymentId: Hash }
+export async function quoteSale(d: Deployment, state: RequestState, units: bigint, account: Address): Promise<Quote> {
+  const { contracts: c } = d.manifest
+  const key = poolKey(state.receipt, c.weth, c.hook)
+  const { result } = await d.client.simulateContract({ address: c.quoter, abi: quoterAbi, functionName: 'quoteExactInputSingle', account,
+    args: [{ poolKey: key, zeroForOne: key.currency0.toLowerCase() === state.receipt.toLowerCase(), exactAmount: units, hookData: '0x' }] })
+  return { output: result[0], gas: result[1], units, price: state.price, until: state.until, receipt: state.receipt, deploymentId: d.manifest.deploymentId }
+}
+export type Action = 'approveNft' | 'wrap' | 'approveReceipt' | 'approvePermit' | 'sell' | 'claim' | 'claimRaw' | 'redeem' | 'unwrap'
+export type TransactionCall = { to: Address; data: Hex }
+export async function actionCall(d: Deployment, action: Action, s: RequestState, account: Address, units: bigint, quote?: Quote): Promise<TransactionCall> {
+  const c = d.manifest.contracts
+  const core = (name: string, args: readonly unknown[] = []) => ({ to: s.receipt, data: encodeFunctionData({ abi: d.abis.implementation, functionName: name, args }) })
+  if (action === 'approveNft') return { to: c.queue, data: encodeFunctionData({ abi: queueExtraAbi, functionName: 'approve', args: [s.receipt, BigInt(s.requestId)] }) }
+  if (action === 'wrap') return core('wrap')
+  if (action === 'approveReceipt') return core('approve', [c.permit2, units])
+  if (action === 'approvePermit') return { to: c.permit2, data: encodeFunctionData({ abi: permitAbi, functionName: 'approve', args: [s.receipt, c.router, units, Number(s.until)] }) }
+  if (action === 'sell') {
+    if (!quote) throw new Error('Quote harus disetujui terlebih dahulu.')
+    return { to: c.router, data: saleCalldata(s.receipt, c.weth, c.hook, units, quote.output, quote.until) }
+  }
+  if (action === 'redeem') return core('redeem', [units, account])
+  if (action === 'unwrap') return core('unwrap', [account])
+  const last = await d.client.readContract({ address: c.queue, abi: queueExtraAbi, functionName: 'getLastCheckpointIndex' })
+  const hints = await d.client.readContract({ address: c.queue, abi: queueExtraAbi, functionName: 'findCheckpointHints', args: [[BigInt(s.requestId)], 1n, last] })
+  if (hints.length !== 1) throw new Error('Checkpoint hint belum tersedia.')
+  if (action === 'claim') return core('claim', [hints[0]])
+  return { to: c.queue, data: encodeFunctionData({ abi: queueExtraAbi, functionName: 'claimWithdrawals', args: [[BigInt(s.requestId)], hints] }) }
+}
+export function injectedWallet() {
+  if (!window.ethereum) throw new Error('Wallet Ethereum belum tersedia di browser.')
+  return createWalletClient({ chain, transport: custom(window.ethereum) })
+}
+export async function verifyWalletDeployment(d: Deployment) {
+  if (!window.ethereum) throw new Error('Wallet belum terhubung.')
+  const walletRpc = createPublicClient({ chain, transport: custom(window.ethereum) })
+  try { await verifyDeployment(d, walletRpc) }
+  catch { throw new Error('Deployment pada RPC wallet berbeda atau belum dapat diperiksa. Gunakan fork lokal yang sama dengan aplikasi.') }
+}
+export function sameAccount(a?: string, b?: string) { return Boolean(a && b && a.toLowerCase() === b.toLowerCase()) }
+export function checksum(address: string) { return getAddress(address) }
+export function isZero(address: string) { return address.toLowerCase() === ZERO }
+export type PendingTransaction = { deploymentId: Hash; account: Address; receipt: Address; requestId: string; action: Action; hash: Hash
+  nonce?: number; fromBlock?: string; to?: Address; input?: Hex }
