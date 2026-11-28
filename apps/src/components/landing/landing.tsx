@@ -21,6 +21,7 @@ export default function Landing() {
         <div className="nav">
           <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
           <nav aria-label="Main">
+            <a className="navlink" href="#payout">How payout works</a>
           </nav>
         </div>
       </header>
@@ -59,6 +60,28 @@ export default function Landing() {
             </div>
           </figure>
         </div>
+        <section className="timeline" id="payout" aria-labelledby="payout-title">
+          <div className="layout">
+            <h2 className="heading" id="payout-title">From sale to payout.</h2>
+            <p className="timeline-intro">Start with a pending Lido withdrawal. Here’s how the split above plays out.</p>
+            <div className="chapters">
+              <article className="chapter">
+                <p className="chapter-time">When you accept a bid</p>
+                <figure><Image src="/landing/receipt-sell.webp" alt="A small piece separates from the perforated receipt." width="1200" height="800" loading="lazy" unoptimized /></figure>
+                <h3>Receive WETH.</h3>
+                <p className="chapter-copy">You receive WETH for the share you transfer to the buyer.</p>
+                <p className="chapter-result"><strong><span data-payment>{paymentLabel}</span> WETH</strong><span>estimated payment</span></p>
+              </article>
+              <article className="chapter">
+                <p className="chapter-time">When Lido finalizes the withdrawal</p>
+                <figure><Image src="/landing/receipt-claim.webp" alt="The retained receipt stands upright in a dark green holder." width="1200" height="800" loading="lazy" unoptimized /></figure>
+                <h3>Claim your share.</h3>
+                <p className="chapter-copy">You can claim the portion of Lido’s actual payout that you kept.</p>
+                <p className="chapter-result"><strong data-kept>{keptLabel}</strong><span>of the withdrawal right kept</span></p>
+              </article>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );
