@@ -43,13 +43,15 @@ export default function Landing() {
               <a className="button hero-link" href="#split">Try a split <span className="arrow" aria-hidden="true">↓</span></a>
             </div>
           </section>
-          <figure className="visual" aria-label="A paper withdrawal receipt">
+          <figure className="visual" aria-label="A paper receipt becomes two pieces showing the share sold and the share kept.">
             <div className="stage" aria-hidden="true">
               <Image src="/landing/receipt-scene.webp" alt="" preload width="1024" height="576" unoptimized />
+              <div className="scene-register"></div>
+              <div className="tiles"></div>
+              <div className="receipt" data-edge={sold === 0 || sold === 100}><div className="piece sold"></div><div className="piece kept"></div><div className="seam"></div></div>
+              <div className="stage-caption"><span>SHARE SOLD</span><span>SHARE KEPT</span></div>
             </div>
           </figure>
-        </div>
-        <div className="layout split-layout">
           <section className="simulator" id="split" aria-labelledby="split-title">
             <h2 className="heading" id="split-title">Try a split.</h2>
             <p className="intro">Move the tear to see what you’d receive now and how much of the withdrawal right you’d keep.</p>
@@ -62,12 +64,6 @@ export default function Landing() {
             </dl>
             <p className="scenario-note" id="scenario">Example only. 100 units at 0.995 WETH per unit. No wallet required.</p>
           </section>
-          <figure className="simulator-media" aria-hidden="true">
-            <div className="stage">
-              <div className="receipt" data-edge={sold === 0 || sold === 100}><div className="piece sold"></div><div className="piece kept"></div><div className="seam"></div></div>
-              <div className="stage-caption"><span>SHARE SOLD</span><span>SHARE KEPT</span></div>
-            </div>
-          </figure>
         </div>
         <section className="timeline" id="payout" aria-labelledby="payout-title">
           <div className="layout">

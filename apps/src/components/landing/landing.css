@@ -279,16 +279,3 @@
 .tunas-landing .skip { position: absolute; z-index: 3; top: 8px; left: 8px; padding: 10px; background: var(--paper); transform: translateY(-160%); }
 .tunas-landing .skip:focus { transform: none; }
 .tunas-landing dialog form { display: flex; flex-wrap: wrap; gap: 8px; }
-
-.tunas-landing .experience { grid-template-rows: auto auto; }
-.tunas-landing .visual { grid-row: 2; height: auto; }
-.tunas-landing .visual .stage { position: relative; width: 100%; height: var(--frame-height); translate: none; }
-
-.tunas-landing .split-layout { display: grid; grid-template-columns: 41% 55%; justify-content: space-between; align-items: center; padding-top: 64px; padding-bottom: 64px; }
-.tunas-landing .split-layout .simulator { width: 100%; min-height: 0; padding: 30px 0; }
-.tunas-landing .simulator-media .stage { --transition: 1; position: relative; width: 100%; translate: none; }
-@media (max-width: 670px) {
-  .tunas-landing .split-layout { display: flex; flex-direction: column-reverse; gap: 23px; padding-top: 40px; padding-bottom: 20px; }
-  .tunas-landing .simulator-media { width: 100%; }
-  .tunas-landing .simulator-media .stage { height: 208px; }
-}
