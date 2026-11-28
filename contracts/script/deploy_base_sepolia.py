@@ -17,6 +17,7 @@ from reserve_ops import event_topic_address
 
 CHAIN_ID = 84532
 RPC_URL = "https://sepolia.base.org"
+TRACE_URL = "https://base-sepolia.blockscout.com/api/v2/transactions"
 PREFIX = "base-sepolia/"
 EXTERNAL = {
     "weth": ("0x4200000000000000000000000000000000000006", "83f731a17e6c0cdd04bc6f60b15d3e789e215b71403087b84b48650a1e5cbb21"),
@@ -86,12 +87,44 @@ def verify_network(rpc, rehearsal):
         raise ForkError("Unexpected Base Sepolia Quoter PoolManager")
 
 
+def matching_calls(trace, request):
+    if trace.get("error"):
+        return 0
+    matches = trace.get("type") == "CALL" and all(
+        (trace.get(key) or "").lower() == request[key].lower() for key in ("from", "to", "input")
+    ) and int(trace.get("value", "0x0"), 16) == int(request["value"], 16)
+    return int(matches) + sum(matching_calls(child, request) for child in trace.get("calls", []))
+
+
+def verify_wallet_relay(rpc, tx, request, digest):
+    if rpc.url != RPC_URL or not request["to"] or tx.get("chainId") != hex(CHAIN_ID):
+        return False
+    receipt = rpc.call("eth_getTransactionReceipt", digest)
+    if not receipt or receipt["status"] != "0x1" or receipt["blockHash"] != tx["blockHash"]:
+        raise ForkError(f"Waiting for a successful receipt to verify the wallet relay: {digest}")
+    code = rpc.call("eth_getCode", request["from"], receipt["blockNumber"])
+    if not re.fullmatch(r"0xef0100[0-9a-fA-F]{40}", code):
+        return False
+    response = subprocess.run(
+        ["curl", "-fsS", "--max-time", "15", f"{TRACE_URL}/{digest}/raw-trace"],
+        text=True, capture_output=True,
+    )
+    if response.returncode:
+        raise ForkError(f"Waiting for the Blockscout trace for {digest}. Rerun to check the recorded transaction.")
+    trace = json.loads(response.stdout)
+    return (
+        all((trace.get(key) or "").lower() == tx[key].lower() for key in ("from", "to", "input"))
+        and matching_calls(trace, request) == 1
+    )
+
+
 class DeploymentRun:
     def __init__(self, rpc, path, args, build):
         self.rpc, self.path = rpc, path
         self.deployer, self.seller = checksum(args.deployer), checksum(args.seller)
         self.browser_wallet = args.browser_wallet
         self.resume_browser_hash = args.resume_browser_hash
+        self.retry_browser_step = args.retry_browser_step
         self.wallet = [] if self.browser_wallet else ["--keystore", str(args.keystore), "--password-file", str(args.password_file)]
         if not self.browser_wallet and checksum(cast("wallet", "address", *self.wallet)) != self.deployer:
             raise ForkError("Keystore does not match the specified deployer")
@@ -121,7 +154,8 @@ class DeploymentRun:
 
     def send_browser(self, name, request, options):
         steps = self.journal["steps"]
-        if name not in steps:
+        already_planned = name in steps
+        if not already_planned:
             steps[name] = {"request": request}
             self.save()
         step = steps[name]
@@ -136,6 +170,8 @@ class DeploymentRun:
             nonce = self.rpc.number("eth_getTransactionCount", self.deployer, "pending")
             if nonce != int(request["nonce"], 16):
                 raise ForkError(f"{name}: nonce changed. Inspect the wallet history and use --resume-browser-hash.")
+            if already_planned and self.retry_browser_step != name:
+                raise ForkError(f"{name}: check wallet history and use --resume-browser-hash or --retry-browser-step {name}.")
             to, data = request["to"], request["input"]
             destination = [to, data] if to else ["--create", data]
             print(f"{name}: open http://127.0.0.1:9545 in the browser with MetaMask and review the transaction.", flush=True)
@@ -161,7 +197,9 @@ class DeploymentRun:
         if not observed:
             raise ForkError(f"{name}: {candidate} is not visible yet. Rerun to verify the recorded hash.")
         if any((observed[key] or "").lower() != (expected or "").lower() for key, expected in request.items()):
-            raise ForkError(f"{name}: {candidate} does not match the planned browser transaction")
+            if not verify_wallet_relay(self.rpc, observed, request, candidate):
+                raise ForkError(f"{name}: {candidate} does not match the planned browser transaction")
+            step["browserRelay"] = True
         step["hash"] = candidate
         del step["browserHash"]
         self.save()
@@ -170,7 +208,12 @@ class DeploymentRun:
     def send(self, name, to, data, value=0):
         steps = self.journal["steps"]
         if self.browser_wallet:
-            nonce = int(steps[name]["request"]["nonce"], 16) if name in steps else self.journal["nonce"] + len(steps)
+            if name in steps:
+                nonce = int(steps[name]["request"]["nonce"], 16)
+            elif name in ("queue", "factory"):
+                nonce = self.journal["nonce"] + len(steps)
+            else:
+                nonce = self.rpc.number("eth_getTransactionCount", self.deployer, "latest")
             options = ["--rpc-url", self.rpc.url, "--chain", str(CHAIN_ID), "--nonce", str(nonce), "--value", str(value)]
             request = {"from": self.deployer, "to": to, "input": data, "value": hex(value), "nonce": hex(nonce)}
             self.send_browser(name, request, options)
@@ -320,6 +363,7 @@ def main():
     parser.add_argument("--password-file", type=Path)
     parser.add_argument("--browser-wallet", action="store_true", help="Sign in the browser via Foundry on localhost:9545")
     parser.add_argument("--resume-browser-hash", help="Recover a submitted browser transaction after a lost response")
+    parser.add_argument("--retry-browser-step", help="Retry a browser step after confirming nothing was submitted")
     parser.add_argument("--solc", help="Path to the pinned Solidity compiler")
     args = parser.parse_args()
     directory = DEPLOYMENTS_DIR
@@ -341,6 +385,8 @@ def main():
             parser.error("deployment requires --browser-wallet or both --keystore and --password-file")
         if args.resume_browser_hash and (not args.browser_wallet or not re.fullmatch(r"0x[0-9a-fA-F]{64}", args.resume_browser_hash)):
             parser.error("--resume-browser-hash requires --browser-wallet and a transaction hash")
+        if args.retry_browser_step and not args.browser_wallet:
+            parser.error("--retry-browser-step requires --browser-wallet")
     try:
         verify_network(rpc, rehearsal)
         if args.check:

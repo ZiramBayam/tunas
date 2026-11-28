@@ -44,3 +44,22 @@ class BrowserSigningTest(unittest.TestCase):
             with self.assertRaisesRegex(ForkError, "--resume-browser-hash"):
                 self.run.send_browser("queue", REQUEST, [])
             cast.assert_not_called()
+
+
+class SponsoredCallTest(unittest.TestCase):
+    def test_matches_the_exact_descendant_call_from_the_wallet(self):
+        from deploy_base_sepolia import matching_calls
+
+        planned = dict(REQUEST, to="0x" + "3" * 40, value="0x1234")
+        call = dict(planned, type="CALL")
+        self.assertEqual(matching_calls({"calls": [{"calls": [call]}]}, planned), 1)
+        self.assertEqual(matching_calls({"calls": [{"error": "reverted", "calls": [call]}]}, planned), 0)
+        self.assertEqual(matching_calls({"calls": [dict(call, value="0x0")]}, planned), 0)
+        self.assertEqual(matching_calls({"calls": [dict(call, input="0x6001")]}, planned), 0)
+
+    def test_identical_calls_in_one_trace_are_counted_as_ambiguous(self):
+        from deploy_base_sepolia import matching_calls
+
+        planned = dict(REQUEST, to="0x" + "3" * 40)
+        call = dict(planned, type="CALL")
+        self.assertEqual(matching_calls({"calls": [call, call]}, planned), 2)
