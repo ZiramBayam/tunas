@@ -74,7 +74,7 @@ def verify_active(rpc, manifest):
         raise ForkError("Local role accounts must have empty bytecode")
 
 
-def publish(directory, rpc_url, deployment, artifacts, source_commit):
+def build_manifest(directory, artifacts, source_commit, prefix=""):
     sources = {}
     abis = {}
     artifact_hashes = {}
@@ -84,14 +84,27 @@ def publish(directory, rpc_url, deployment, artifacts, source_commit):
         name = next(iter(metadata["settings"]["compilationTarget"].values()))
         encoded = json_bytes(artifact["abi"])
         digest = hashlib.sha256(encoded).hexdigest()
-        relative_path = f"abi/{name}.{digest}.json"
+        relative_path = f"{prefix}abi/{name}.{digest}.json"
         write_atomic(directory / relative_path, encoded)
         abis[key] = {"file": relative_path, "sha256": digest}
         artifact_hashes[key] = hashlib.sha256(json_bytes(artifact)).hexdigest()
 
+    hook_metadata = artifacts["hook"]["metadata"]
+    return {
+        "compiler": hook_metadata["compiler"]["version"],
+        "evmVersion": hook_metadata["settings"]["evmVersion"],
+        "optimizer": hook_metadata["settings"]["optimizer"],
+        "sourceCommit": source_commit,
+        "sourceHashes": sources,
+        "dependencies": {"uniswapV4Core": "v4.0.0"},
+        "artifactHashes": artifact_hashes,
+        "abis": abis,
+    }
+
+
+def publish(directory, rpc_url, deployment, artifacts, source_commit):
     factory_tx = receipt_summary(deployment["factoryReceipt"])
     hook_tx = receipt_summary(deployment["hookReceipt"])
-    hook_metadata = artifacts["hook"]["metadata"]
     manifest = {
         "schemaVersion": 1,
         "environment": "local-fork",
@@ -109,16 +122,7 @@ def publish(directory, rpc_url, deployment, artifacts, source_commit):
         "receipts": [],
         "transactions": {"factory": factory_tx, "hook": hook_tx},
         "create2": deployment["create2"],
-        "build": {
-            "compiler": hook_metadata["compiler"]["version"],
-            "evmVersion": hook_metadata["settings"]["evmVersion"],
-            "optimizer": hook_metadata["settings"]["optimizer"],
-            "sourceCommit": source_commit,
-            "sourceHashes": sources,
-            "dependencies": {"uniswapV4Core": "v4.0.0"},
-            "artifactHashes": artifact_hashes,
-            "abis": abis,
-        },
+        "build": build_manifest(directory, artifacts, source_commit),
     }
     path = directory / "local.json"
     write_atomic(path, json_bytes(manifest))

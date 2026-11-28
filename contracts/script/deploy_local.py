@@ -24,14 +24,14 @@ HOOK_MASK = 0x3FFF
 HOOK_FLAGS = 0x2A88
 
 
-def build_contracts(solc):
+def build_contracts(solc, targets=ARTIFACTS):
     command = ["forge", "build", "--root", str(CONTRACTS_DIR), "--skip", "test", "--quiet"]
     if solc:
         command += ["--use", solc]
     subprocess.run(command, check=True)
     return {
         key: json.loads((CONTRACTS_DIR / "out" / filename / f"{name}.json").read_text())
-        for key, (filename, name) in ARTIFACTS.items()
+        for key, (filename, name) in targets.items()
     }
 
 

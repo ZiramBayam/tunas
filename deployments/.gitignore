@@ -3,3 +3,5 @@
 /abi/
 /measurements.json
 /demo-verification.json
+/base-sepolia/.deploy.lock
+/base-sepolia/.journal.json
