@@ -1,0 +1,211 @@
+{
+  "build": {
+    "abis": {
+      "factory": {
+        "file": "base-sepolia/abi/TunasFactory.2722bae198f471384cab002938325da3f0d5145f9c9d75b74b41a4992c04def6.json",
+        "sha256": "2722bae198f471384cab002938325da3f0d5145f9c9d75b74b41a4992c04def6"
+      },
+      "hook": {
+        "file": "base-sepolia/abi/TunasHook.6de2e2d4f4cbe3bdfebff3daf8635c6c49510c90f7cd6daa836d7f927028feaa.json",
+        "sha256": "6de2e2d4f4cbe3bdfebff3daf8635c6c49510c90f7cd6daa836d7f927028feaa"
+      },
+      "implementation": {
+        "file": "base-sepolia/abi/TunasReceipt.14528c8bfe431abb682a0cf6b3dea71ccec39184ec7c2f6c6a4c31c822892c9b.json",
+        "sha256": "14528c8bfe431abb682a0cf6b3dea71ccec39184ec7c2f6c6a4c31c822892c9b"
+      },
+      "poolManager": {
+        "file": "base-sepolia/abi/IV4PoolManager.a85d85df3b26ec7a5711fec48eaeb0bc198bc6b2d0764b6fbf57085855bef0a1.json",
+        "sha256": "a85d85df3b26ec7a5711fec48eaeb0bc198bc6b2d0764b6fbf57085855bef0a1"
+      },
+      "queue": {
+        "file": "base-sepolia/abi/MockWithdrawalQueue.de63d702d3e45b6d21ce435faef95e8181b79f4cef12938f029cbb3962a48773.json",
+        "sha256": "de63d702d3e45b6d21ce435faef95e8181b79f4cef12938f029cbb3962a48773"
+      },
+      "weth": {
+        "file": "base-sepolia/abi/IWETH.63f212867b71bdca1e776128f9abd60e573643433b3a1e0bf5e2704761aca7d7.json",
+        "sha256": "63f212867b71bdca1e776128f9abd60e573643433b3a1e0bf5e2704761aca7d7"
+      }
+    },
+    "artifactHashes": {
+      "factory": "9b6a29589556a8464c0e5066c380606227d2131802d233251ca87ff56044e5e1",
+      "hook": "a8910dbc34d7f7873f81be5ae264a21dfc9d702f6cbc80d4258e4ccadaa1cf30",
+      "implementation": "814526a3f50e7afe1fc248b9644d943ff4359375e73eca9c36b9db59f9df6b8a",
+      "poolManager": "a213ceaa9b7636dfeac40645e1cf89849f2b2bbbd5a1c2d7d9cd2771b2d99579",
+      "queue": "93f39a379fd4dd310c0b20e4bbe2010e8b45785b936a44ae896ea978fa2adefc",
+      "weth": "2c34e7e4149755fb3cf4da05cc7d693a3b032abeaeea0eb695fe3947c6557f52"
+    },
+    "compiler": "0.8.36+commit.8a079791",
+    "dependencies": {
+      "uniswapV4Core": "v4.0.0"
+    },
+    "evmVersion": "cancun",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "sourceCommit": "b4b5a234e0f5fe11c37057f5969f13c1301bd356",
+    "sourceHashes": {
+      "src/TunasFactory.sol": "0x1a710f305820feb921542a20fa7788ca1ded3c2fd22fdc836ff14e1b83039940",
+      "src/TunasHook.sol": "0x4020af1b73e1b3e59af39bfb5cc4156c07098560528130ebe605f5a830b79d34",
+      "src/TunasReceipt.sol": "0x9a382e1feefe778cfd3fb1ff2a2411aca2c0cc6faca3d365b15fa59d1ddc809e",
+      "src/interfaces/ITunasAssets.sol": "0x3539c83da98d36a63402ef4bfdb0dd685dd9740f89c4d71ddaa2736da602b189",
+      "src/interfaces/IV4PoolManager.sol": "0x5cdb574cda7cd8c7818aadee06a83ddb22374f189ba6f8e36cb808eb2fb079c0",
+      "src/mocks/MockWithdrawalQueue.sol": "0x7e610f27c0c469e84769fee5a72eb84fa36d694f0a9c901f35edc49726f04beb"
+    }
+  },
+  "chainId": 84532,
+  "codeHashes": {
+    "create2Deployer": "0x2fa86add0aed31f33a762c9d88e807c475bd51d0f52bd0955754b2608f7e4989",
+    "factory": "0xb469931b3ab0e68614cdecda802ec77c52ae76b4853bebe87649c68fc013d1de",
+    "hook": "0xb44bce48651f5508e5bef04eeeb051e78516c973c80d4f04c221509976e91318",
+    "implementation": "0x7e8645a9d7d6d4f1350155d2c55993043e268078d1e066aa667fcc61b1ff7f4a",
+    "permit2": "0xdcde65555316946c298e4c60c6213eb5c3aeab4354d1f3fac5427236bcbb9ebe",
+    "poolManager": "0x03c45db6d09b14da7c1f7239a5a49697f976d395277e6d2acb6fbed3f9e0249f",
+    "queue": "0x260afe5e4ac65384161e067ba2b946b984f57d2c51b4c40388831641b2d2837e",
+    "quoter": "0x146bee3fc52c77af0dea3bb02e5d733841cd7e682e359c9b08b6ab2b36797c7f",
+    "router": "0x952c879f642706a4d399eb917827b5a2a5519328446dba72aef3579909bf15ef",
+    "weth": "0x83f731a17e6c0cdd04bc6f60b15d3e789e215b71403087b84b48650a1e5cbb21"
+  },
+  "contracts": {
+    "create2Deployer": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+    "factory": "0xb2c31dB77b7E8D80095332Faf1AdcEf2187a5959",
+    "hook": "0xF60E286059F05084220aC8CB3bcB3CC1bEb92A88",
+    "implementation": "0x2e987228ae913680C4310e4A662E49aBa9Fd1EFb",
+    "permit2": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    "poolManager": "0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408",
+    "queue": "0x5F41cf111CD591449EA61C1fdC899C94B563073B",
+    "quoter": "0x5e6B8B8AFA7e5CEF6C09dd2A67aBA9FB12C75623",
+    "router": "0x492e6456d9528771018deb9e87ef7750ef184104",
+    "weth": "0x4200000000000000000000000000000000000006"
+  },
+  "create2": {
+    "deployer": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+    "flags": "0x2a88",
+    "initCodeHash": "0x1bddad035ee39601868c59db571bc7bc599b7f31488077ee95d63183d0060010",
+    "mask": "0x3fff",
+    "salt": "0x188e866250e9b559176c3075e8565d6b7ca1253860c9bcbfc775da722bd85725"
+  },
+  "deploymentBlockHash": "0xc2941f29bdcb83df4029b4292dce46339548b309b5ce90d7b55b3013535682bf",
+  "deploymentBlockNumber": "64741794",
+  "deploymentId": "0x84a4c49f869dece4ac9c30b8071811ad87b33e7c16c5a3b3de3cb193f26e05b8",
+  "environment": "base-sepolia",
+  "receipts": [
+    {
+      "receipt": "0xF5d688F4372b3e4F57f12F10B5bB7ca0daf56674",
+      "requestId": "1",
+      "scene": "pending"
+    },
+    {
+      "receipt": "0x5F5eA49d9726bFE7Aae668bBc51D85c9cb254492",
+      "requestId": "2",
+      "scene": "finalized"
+    }
+  ],
+  "roles": {
+    "capitalOwner": "0xfa5AF5BAeB4aC500267D7189fa1f0AA923eCA894",
+    "curator": "0xfa5AF5BAeB4aC500267D7189fa1f0AA923eCA894",
+    "seller": "0xfa5AF5BAeB4aC500267D7189fa1f0AA923eCA894"
+  },
+  "rpcUrl": "https://sepolia.base.org",
+  "schemaVersion": 1,
+  "transactions": {
+    "approveFinalized": {
+      "blockHash": "0xcb20949bd90c02e8d78f1fdb2e9fd4445a05c796f768558c5c3be0954dfd5c60",
+      "blockNumber": "64756764",
+      "gasUsed": "211082",
+      "hash": "0xf34f80e92bbe97466c18d12cac325211fc92dfd9d558a2b91ee7e20cc1f81ebe",
+      "status": 1
+    },
+    "approveReserve": {
+      "blockHash": "0xcf82e4a5a91173c4759bda770be1a00f28a76550e253543bb13bfb2885fc04a6",
+      "blockNumber": "64759644",
+      "gasUsed": "208197",
+      "hash": "0x5beecd31db765c1c145580e47db638cf83a9c6a1c4c0f7a82438a461946d97a1",
+      "status": 1
+    },
+    "commitBid": {
+      "blockHash": "0xd644ad80fc404c877ecccc5af5011bff283f9fda372bbeb1a24b70e312994a8a",
+      "blockNumber": "64760553",
+      "gasUsed": "426685",
+      "hash": "0x1ef1db1e132c42bf37023435339aabebd650c7006e193edf1bf67ac94792c2a6",
+      "status": 1
+    },
+    "createFinalized": {
+      "blockHash": "0x5b57c46408f4b3d66e5ffe722ac5173c6c07decef73a419515aaa3b2de9d9e8f",
+      "blockNumber": "64753963",
+      "gasUsed": "115350",
+      "hash": "0xd7b5d3644b5aaff00970c48f1faf4a322bc4bce4d0c7d23a03435f0f79acaeb1",
+      "status": 1
+    },
+    "createPending": {
+      "blockHash": "0xf214026b25137dac20ff289d05fdb5348bb4edfe2a270ece2cd6425480f137d0",
+      "blockNumber": "64748378",
+      "gasUsed": "278720",
+      "hash": "0x483229bbbe587647803b8d552c6533c6b9edea2bcc861529e31b40b726fe6f69",
+      "status": 1
+    },
+    "depositWeth": {
+      "blockHash": "0x95e6b9ed55a8c3289361c987f117522a4797375b9c5056beb39a02a5c0661460",
+      "blockNumber": "64759331",
+      "gasUsed": "211779",
+      "hash": "0x2c89a133c16a769038c5451366fa2357a8d752dcf7af4171e62f2b3117fade1f",
+      "status": 1
+    },
+    "factory": {
+      "blockHash": "0xf36c6708e3be0aa6c9c6bd4370b74779de9ccf92b3a24708a2789d8914cc0e0f",
+      "blockNumber": "64741126",
+      "gasUsed": "1699810",
+      "hash": "0x383f31192485441e7f399733a70dc03965962dd56e74c39e8f3d110d839c718b",
+      "status": 1
+    },
+    "fundFinalized": {
+      "blockHash": "0xb9b49ee85eb8e310860f9349c2b2f2bd2590aecde053c375735eddef5c916e6a",
+      "blockNumber": "64757293",
+      "gasUsed": "303085",
+      "hash": "0xfefab59ab27afda27e3302e16b178092772fb2fe85e447ae0aea604cfdc18424",
+      "status": 1
+    },
+    "fundReserve": {
+      "blockHash": "0xc34ca89436f41637e3c908ba078e821e638f2aac26dbe821b11680572c96429d",
+      "blockNumber": "64760452",
+      "gasUsed": "83572",
+      "hash": "0x3048756a980bcdf25ed535a0412c8346ad917601d57bb4ebb562fa83326b571e",
+      "status": 1
+    },
+    "hook": {
+      "blockHash": "0xc2941f29bdcb83df4029b4292dce46339548b309b5ce90d7b55b3013535682bf",
+      "blockNumber": "64741794",
+      "gasUsed": "3498825",
+      "hash": "0x84a4c49f869dece4ac9c30b8071811ad87b33e7c16c5a3b3de3cb193f26e05b8",
+      "status": 1
+    },
+    "prepareFinalized": {
+      "blockHash": "0xa5d94561b03202c5ace53693f0246a87b4ce13c447aadd804f7bd10dada5ee3b",
+      "blockNumber": "64754372",
+      "gasUsed": "346280",
+      "hash": "0x6ff60916ec38bd8ddf0e48d3b29b693f288e2e27a5693a91f5fbbf17f7df047e",
+      "status": 1
+    },
+    "preparePending": {
+      "blockHash": "0xb9566c33fe7ca72c5cd18fbdd95b314b8b5df19fafbb49f3da712c28c412ed19",
+      "blockNumber": "64752544",
+      "gasUsed": "346129",
+      "hash": "0xaea006357b9b614d0017aca9cca5c436eae036ee6395c26794a99dd450fa44aa",
+      "status": 1
+    },
+    "queue": {
+      "blockHash": "0x8baf28ca6f3130d400fcd0e42559e4b97fafc75af40f88d1224071341c8d80b8",
+      "blockNumber": "64740888",
+      "gasUsed": "1094964",
+      "hash": "0xaee27e17c7086cadedf05252a07739aa753cec66c5f65a234e7d80b70be0bd08",
+      "status": 1
+    },
+    "wrapFinalized": {
+      "blockHash": "0x2f32a278417749f8db7c8e89356a6d046a55788cdb89a968067d3281246ad4bb",
+      "blockNumber": "64757003",
+      "gasUsed": "308176",
+      "hash": "0xec1d2e097f6470c96fcd4adfb9920309f042a668e95dc0677370159604142fc8",
+      "status": 1
+    }
+  }
+}
