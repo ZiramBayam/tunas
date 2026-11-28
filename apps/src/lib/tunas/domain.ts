@@ -26,10 +26,12 @@ export function bidIssue(s: SaleState): string | null {
   if (s.claimed || s.settled) return 'Request sudah diklaim. Periksa hak redeem.'
   if (s.finalized) return 'Request sudah siap diklaim.'
   if (s.closed) return 'Wrapper sudah ditutup permanen.'
+  const unfunded = 'Belum ada bid yang didanai untuk request ini.'
+  if (s.until === 0n) return unfunded
   if (s.until <= s.now) return 'Bid sudah kedaluwarsa.'
   if (s.remaining <= 0n) return 'Kapasitas bid sudah habis.'
   if (s.price <= 0n || s.price > UNIT || s.cash < (s.remaining * s.price + UNIT - 1n) / UNIT)
-    return 'Belum ada bid yang didanai untuk request ini.'
+    return unfunded
   return null
 }
 export function salePreview(s: SaleState, units: bigint) {

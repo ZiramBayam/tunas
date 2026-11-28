@@ -22,6 +22,10 @@ test('terminal and exactly expired source never has executable bid',()=>{
   for(const change of [{finalized:true},{claimed:true},{closed:true},{settled:true},{until:100n},{cash:0n},{remaining:0n}])
     assert.ok(bidIssue({...offer,...change}))
 })
+test('a request without a bid displays as unfunded and a past bid as expired',()=>{
+  assert.match(bidIssue({...offer,price:0n,remaining:0n,cash:0n,until:0n}),/belum ada bid/i)
+  assert.match(bidIssue({...offer,until:offer.now}),/kedaluwarsa/i)
+})
 test('original rights use issuance denominator after reserve burn; zero supply and zero payout valid',()=>{
   assert.deepEqual(rights(90n*U,100n*U,90n*U,9n*U,true),{originalBps:9000n,redeemable:9n*U})
   assert.equal(rights(0n,100n*U,0n,0n,true).redeemable,0n)
