@@ -1,0 +1,20 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+test('dropped original hash recovers an already-mined replacement by sender and nonce',async()=>{
+  const {locateTransaction}=await import('../src/lib/tunas/recovery.ts')
+  assert.equal(typeof locateTransaction,'function')
+  const account='0x1111111111111111111111111111111111111111'
+  const target='0x2222222222222222222222222222222222222222'
+  const hash='0x'+'11'.repeat(32), replacement='0x'+'22'.repeat(32)
+  const pending={account,hash,nonce:7,fromBlock:'100',to:target,input:'0x1234'}
+  const candidate={from:account,to:target,nonce:7,input:'0x1234',value:0n,hash:replacement}
+  const node={getTransaction:async()=>{throw new Error('not found')},getTransactionCount:async()=>8,
+    getBlockNumber:async()=>102n,getBlock:async()=>({transactions:[{...candidate,nonce:8},candidate]})}
+  assert.deepEqual(await locateTransaction(node,pending),{hash:replacement,reason:'repriced'})
+  node.getBlock=async()=>({transactions:[{...candidate,to:account,input:'0x',value:0n}]})
+  assert.deepEqual(await locateTransaction(node,pending),{hash:replacement,reason:'cancelled'})
+  node.getBlock=async()=>({transactions:[{...candidate,input:'0xabcd'}]})
+  assert.deepEqual(await locateTransaction(node,pending),{hash:replacement,reason:'replaced'})
+  node.getTransactionCount=async()=>7
+  assert.deepEqual(await locateTransaction(node,pending),{hash,reason:null})
+})

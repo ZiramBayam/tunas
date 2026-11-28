@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test --test-isolation=none qa/domain.test.mjs qa/route.test.mjs qa/recovery.test.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
