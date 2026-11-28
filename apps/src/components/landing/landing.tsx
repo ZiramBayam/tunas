@@ -2,13 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { mountLandingMotion } from "./landing-motion";
 import "./landing.css";
 
 const percentage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const weth = new Intl.NumberFormat("en", { maximumFractionDigits: 4 });
 
 export default function Landing() {
+  const root = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [sold, setSold] = useState(10);
   const soldLabel = percentage.format(sold) + "%";
@@ -16,8 +18,12 @@ export default function Landing() {
   const paymentLabel = weth.format(sold * 0.995);
   const description = `${soldLabel} sold, ${paymentLabel} WETH estimated, ${keptLabel} kept`;
 
+  useEffect(() => {
+    if (root.current) return mountLandingMotion(root.current);
+  }, []);
+
   return (
-    <div className="tunas-landing" id="top" lang="en" style={{ "--share": soldLabel } as CSSProperties}>
+    <div className="tunas-landing" id="top" lang="en" ref={root} style={{ "--share": soldLabel } as CSSProperties}>
       <a className="skip" href="#landing-content">Skip to content</a>
       <header className="layout">
         <div className="nav">
