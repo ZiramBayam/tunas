@@ -1,6 +1,7 @@
 import argparse
 import fcntl
 import json
+import re
 import subprocess
 import sys
 import time
@@ -89,10 +90,14 @@ class DeploymentRun:
     def __init__(self, rpc, path, args, build):
         self.rpc, self.path = rpc, path
         self.deployer, self.seller = checksum(args.deployer), checksum(args.seller)
-        self.wallet = ["--keystore", str(args.keystore), "--password-file", str(args.password_file)]
-        if checksum(cast("wallet", "address", *self.wallet)) != self.deployer:
+        self.browser_wallet = args.browser_wallet
+        self.resume_browser_hash = args.resume_browser_hash
+        self.wallet = [] if self.browser_wallet else ["--keystore", str(args.keystore), "--password-file", str(args.password_file)]
+        if not self.browser_wallet and checksum(cast("wallet", "address", *self.wallet)) != self.deployer:
             raise ForkError("Keystore does not match the specified deployer")
         identity = {"rpc": rpc.url, "deployer": self.deployer, "seller": self.seller, "artifacts": build["artifactHashes"]}
+        if self.browser_wallet:
+            identity["signer"] = "browser"
         if path.exists():
             self.journal = json.loads(path.read_text())
             if self.journal.get("identity") != identity:
@@ -114,9 +119,62 @@ class DeploymentRun:
     def save(self):
         write_atomic(self.path, json_bytes(self.journal))
 
-    def send(self, name, to, data, value=0):
+    def send_browser(self, name, request, options):
         steps = self.journal["steps"]
         if name not in steps:
+            steps[name] = {"request": request}
+            self.save()
+        step = steps[name]
+        if step["request"] != request:
+            raise ForkError(f"{name}: planned browser transaction changed")
+        if "hash" in step:
+            return step
+
+        candidate = self.resume_browser_hash or step.get("browserHash")
+        self.resume_browser_hash = None
+        if not candidate:
+            nonce = self.rpc.number("eth_getTransactionCount", self.deployer, "pending")
+            if nonce != int(request["nonce"], 16):
+                raise ForkError(f"{name}: nonce changed. Inspect the wallet history and use --resume-browser-hash.")
+            to, data = request["to"], request["input"]
+            destination = [to, data] if to else ["--create", data]
+            print(f"{name}: open http://127.0.0.1:9545 in the browser with MetaMask and review the transaction.", flush=True)
+            try:
+                output = cast(
+                    "send", *options, "--from", self.deployer, "--async", "--browser", "--browser-disable-open",
+                    *destination,
+                )
+            except subprocess.CalledProcessError as error:
+                raise ForkError(f"{name}: the wallet command ended (exit {error.returncode}). Check wallet history before retrying.") from error
+            match = re.search(r"^0x[0-9a-fA-F]{64}$", output, re.MULTILINE)
+            if not match:
+                raise ForkError(f"{name}: wallet hash unavailable. Check wallet history before retrying.")
+            candidate = match.group()
+        step["browserHash"] = candidate
+        self.save()
+        observed = None
+        for _ in range(8):
+            observed = self.rpc.call("eth_getTransactionByHash", candidate)
+            if observed:
+                break
+            time.sleep(1)
+        if not observed:
+            raise ForkError(f"{name}: {candidate} is not visible yet. Rerun to verify the recorded hash.")
+        if any((observed[key] or "").lower() != (expected or "").lower() for key, expected in request.items()):
+            raise ForkError(f"{name}: {candidate} does not match the planned browser transaction")
+        step["hash"] = candidate
+        del step["browserHash"]
+        self.save()
+        return step
+
+    def send(self, name, to, data, value=0):
+        steps = self.journal["steps"]
+        if self.browser_wallet:
+            nonce = int(steps[name]["request"]["nonce"], 16) if name in steps else self.journal["nonce"] + len(steps)
+            options = ["--rpc-url", self.rpc.url, "--chain", str(CHAIN_ID), "--nonce", str(nonce), "--value", str(value)]
+            request = {"from": self.deployer, "to": to, "input": data, "value": hex(value), "nonce": hex(nonce)}
+            self.send_browser(name, request, options)
+        elif name not in steps:
             nonce = self.journal["nonce"] + len(steps)
             if self.rpc.number("eth_getTransactionCount", self.deployer, "pending") != nonce:
                 raise ForkError("Deployer nonce changed outside the recorded deployment")
@@ -138,7 +196,7 @@ class DeploymentRun:
         tx_hash = step["hash"]
         receipt = self.rpc.call("eth_getTransactionReceipt", tx_hash)
         if not receipt:
-            if not self.rpc.call("eth_getTransactionByHash", tx_hash):
+            if not self.browser_wallet and not self.rpc.call("eth_getTransactionByHash", tx_hash):
                 if "raw" not in step:
                     raise ForkError(f"{name}: previously confirmed transaction is missing: {tx_hash}")
                 submitted = self.rpc.call("eth_sendRawTransaction", step["raw"])
@@ -260,6 +318,8 @@ def main():
     parser.add_argument("--seller", help="Public address of the demo wallet")
     parser.add_argument("--keystore", type=Path)
     parser.add_argument("--password-file", type=Path)
+    parser.add_argument("--browser-wallet", action="store_true", help="Sign in the browser via Foundry on localhost:9545")
+    parser.add_argument("--resume-browser-hash", help="Recover a submitted browser transaction after a lost response")
     parser.add_argument("--solc", help="Path to the pinned Solidity compiler")
     args = parser.parse_args()
     directory = DEPLOYMENTS_DIR
@@ -272,8 +332,15 @@ def main():
         if directory == DEPLOYMENTS_DIR or DEPLOYMENTS_DIR in directory.parents:
             parser.error("rehearsal output must be outside deployments/")
         rpc = SepoliaRPC(f"http://127.0.0.1:{args.rehearse_port}")
-    if not args.check and not all((args.deployer, args.seller, args.keystore, args.password_file)):
-        parser.error("deployment requires --deployer, --seller, --keystore and --password-file")
+    if not args.check:
+        if not args.deployer or not args.seller:
+            parser.error("deployment requires --deployer and --seller")
+        if args.browser_wallet and (args.keystore or args.password_file):
+            parser.error("choose the browser wallet or the keystore")
+        if not args.browser_wallet and not all((args.keystore, args.password_file)):
+            parser.error("deployment requires --browser-wallet or both --keystore and --password-file")
+        if args.resume_browser_hash and (not args.browser_wallet or not re.fullmatch(r"0x[0-9a-fA-F]{64}", args.resume_browser_hash)):
+            parser.error("--resume-browser-hash requires --browser-wallet and a transaction hash")
     try:
         verify_network(rpc, rehearsal)
         if args.check:
