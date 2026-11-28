@@ -1,13 +1,27 @@
+"use client";
+
 import Image from "next/image";
+import { type CSSProperties, useState } from "react";
 import "./landing.css";
 
+const percentage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const weth = new Intl.NumberFormat("en", { maximumFractionDigits: 4 });
+
 export default function Landing() {
+  const [sold, setSold] = useState(10);
+  const soldLabel = percentage.format(sold) + "%";
+  const keptLabel = percentage.format(100 - sold) + "%";
+  const paymentLabel = weth.format(sold * 0.995);
+  const description = `${soldLabel} sold, ${paymentLabel} WETH estimated, ${keptLabel} kept`;
+
   return (
-    <div className="tunas-landing" id="top" lang="en">
+    <div className="tunas-landing" id="top" lang="en" style={{ "--share": soldLabel } as CSSProperties}>
       <a className="skip" href="#landing-content">Skip to content</a>
       <header className="layout">
         <div className="nav">
           <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
+          <nav aria-label="Main">
+          </nav>
         </div>
       </header>
       <main id="landing-content" tabIndex={-1}>
@@ -16,11 +30,32 @@ export default function Landing() {
             <h1 id="headline"><span>Cash out</span><strong>a portion.</strong></h1>
             <div className="opening-copy">
               <p className="lede">Sell part of your Lido withdrawal right for WETH. Keep your claim to the rest of the payout.</p>
+              <a className="button hero-link" href="#split">Try a split <span className="arrow" aria-hidden="true">↓</span></a>
             </div>
           </section>
           <figure className="visual" aria-label="A paper withdrawal receipt">
             <div className="stage" aria-hidden="true">
               <Image src="/landing/receipt-scene.webp" alt="" preload width="1024" height="576" unoptimized />
+            </div>
+          </figure>
+        </div>
+        <div className="layout split-layout">
+          <section className="simulator" id="split" aria-labelledby="split-title">
+            <h2 className="heading" id="split-title">Try a split.</h2>
+            <p className="intro">Move the tear to see what you’d receive now and how much of the withdrawal right you’d keep.</p>
+            <div className="range-top"><label htmlFor="share">Share to sell</label><output id="share-number" htmlFor="share" aria-hidden="true">{soldLabel}</output></div>
+            <input type="range" id="share" min={0} max={100} step={0.1} value={sold} onChange={(event) => setSold(event.currentTarget.valueAsNumber)} aria-valuetext={description} aria-describedby="scenario" />
+            <div className="ticks" aria-hidden="true"><span>0%</span><span>100%</span></div>
+            <dl className="numbers">
+              <div><dt>Estimated payment</dt><dd><span data-payment>{paymentLabel}</span> <small>WETH</small></dd></div>
+              <div><dt>Withdrawal right kept</dt><dd data-kept>{keptLabel}</dd></div>
+            </dl>
+            <p className="scenario-note" id="scenario">Example only. 100 units at 0.995 WETH per unit. No wallet required.</p>
+          </section>
+          <figure className="simulator-media" aria-hidden="true">
+            <div className="stage">
+              <div className="receipt" data-edge={sold === 0 || sold === 100}><div className="piece sold"></div><div className="piece kept"></div><div className="seam"></div></div>
+              <div className="stage-caption"><span>SHARE SOLD</span><span>SHARE KEPT</span></div>
             </div>
           </figure>
         </div>
