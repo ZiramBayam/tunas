@@ -1,0 +1,82 @@
+export const UNIT = 10n ** 18n
+export const ZERO = '0x0000000000000000000000000000000000000000'
+export type SaleState = {
+  price: bigint; remaining: bigint; cash: bigint; until: bigint; now: bigint
+  finalized: boolean; claimed: boolean; closed: boolean; settled: boolean; wrapped: boolean
+  nominal: bigint; supply: bigint; balance: bigint; owner: boolean; nftApproved: boolean
+  receiptAllowance: bigint; permitAmount: bigint; permitExpiry: bigint
+}
+export type SaleStep = 'approveNft' | 'wrap' | 'approveReceipt' | 'approvePermit' | 'quote' | 'sell'
+export function canClaimRaw(s: Pick<SaleState, 'wrapped' | 'closed' | 'owner' | 'finalized' | 'claimed'>) {
+  return (!s.wrapped || s.closed) && s.owner && s.finalized && !s.claimed
+}
+export function parseAmount(value: string): bigint | null {
+  if (!/^\d+(?:[.,]\d{0,18})?$/.test(value) || value.length > 100) return null
+  const [whole, fraction = ''] = value.replace(',', '.').split('.')
+  const result = BigInt(whole) * UNIT + BigInt(fraction.padEnd(18, '0'))
+  return result <= 2n ** 256n - 1n ? result : null
+}
+export function formatAmount(value: bigint, precision = 6) {
+  const negative = value < 0n
+  const abs = negative ? -value : value
+  const fraction = (abs % UNIT).toString().padStart(18, '0').slice(0, precision).replace(/0+$/, '')
+  return (negative ? '-' : '') + (abs / UNIT).toString() + (fraction ? '.' + fraction : '')
+}
+export function bidIssue(s: SaleState): string | null {
+  if (s.claimed || s.settled) return 'Request sudah diklaim. Periksa hak redeem.'
+  if (s.finalized) return 'Request sudah siap diklaim.'
+  if (s.closed) return 'Wrapper sudah ditutup permanen.'
+  if (s.until <= s.now) return 'Bid sudah kedaluwarsa.'
+  if (s.remaining <= 0n) return 'Kapasitas bid sudah habis.'
+  if (s.price <= 0n || s.price > UNIT || s.cash < (s.remaining * s.price + UNIT - 1n) / UNIT)
+    return 'Belum ada bid yang didanai untuk request ini.'
+  return null
+}
+export function salePreview(s: SaleState, units: bigint) {
+  if (units <= 0n || units > s.nominal || units >= 2n ** 128n) throw new Error('Jumlah receipt tidak valid.')
+  if (units > s.remaining) throw new Error('Jumlah melebihi kapasitas bid.')
+  if (s.wrapped && units > s.balance) throw new Error('Jumlah melebihi saldo receipt wallet.')
+  if (s.price <= 0n || s.price > UNIT) throw new Error('Harga bid tidak valid.')
+  const output = units * s.price / UNIT
+  if (output <= 0n) throw new Error('Jumlah terlalu kecil untuk menghasilkan WETH.')
+  return { output, discount: units - output, retained: (s.wrapped ? s.balance : s.nominal) - units,
+    soldBps: units * 10000n / s.nominal }
+}
+export function rights(balance: bigint, nominal: bigint, supply: bigint, weth: bigint, settled: boolean) {
+  return { originalBps: nominal > 0n ? balance * 10000n / nominal : 0n,
+    redeemable: settled ? (supply > 0n ? weth * balance / supply : 0n) : null }
+}
+export function nextSaleStep(s: SaleState, units: bigint, quoted: boolean): SaleStep | null {
+  if (bidIssue(s)) return null
+  try { salePreview(s, units) } catch { return null }
+  if (!s.wrapped) return s.owner ? (s.nftApproved ? 'wrap' : 'approveNft') : null
+  if (s.receiptAllowance < units) return 'approveReceipt'
+  if (s.permitAmount < units || s.permitExpiry <= s.now) return 'approvePermit'
+  return quoted ? 'sell' : 'quote'
+}
+export type Manifest = {
+  schemaVersion: number; environment: string; chainId: number; upstreamChainId: number
+  forkBlockNumber: string; forkBlockHash: `0x${string}`; deploymentId: `0x${string}`
+  deploymentBlockNumber: string; deploymentBlockHash: `0x${string}`; rpcUrl: string
+  contracts: Record<string, `0x${string}`>; codeHashes: Record<string, `0x${string}`>
+  receipts: { scene: string; requestId: string; receipt: `0x${string}` }[]
+  build: { abis: Record<string, { file: string; sha256: string }> }
+  transactions?: Record<string, { hash: string; blockNumber: string; gasUsed: string; status: number }>
+}
+export function validateManifest(value: unknown): Manifest {
+  const m = value as Manifest
+  const address = /^0x[\da-fA-F]{40}$/
+  const hash = /^0x[\da-fA-F]{64}$/
+  if (!m || m.schemaVersion !== 1 || m.environment !== 'local-fork' || m.chainId !== 31337 ||
+      m.upstreamChainId !== 1 || m.forkBlockNumber !== '26426211' || !hash.test(m.forkBlockHash) ||
+      !hash.test(m.deploymentId) || !hash.test(m.deploymentBlockHash) || !/^\d+$/.test(m.deploymentBlockNumber) ||
+      !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(m.rpcUrl) || !Array.isArray(m.receipts) || !m.build?.abis)
+    throw new Error('Manifest tidak cocok dengan fork lokal demo.')
+  for (const name of ['queue', 'weth', 'hook', 'factory', 'implementation', 'poolManager', 'quoter', 'router', 'permit2']) {
+    if (!address.test(m.contracts?.[name]) || !hash.test(m.codeHashes?.[name])) throw new Error('Identitas kontrak tidak valid.')
+  }
+  for (const item of m.receipts) if (!address.test(item.receipt) || !/^\d+$/.test(item.requestId)) throw new Error('Receipt manifest tidak valid.')
+  for (const entry of Object.values(m.build.abis)) if (!/^abi\/[A-Za-z][A-Za-z0-9]*\.[a-f0-9]{64}\.json$/.test(entry.file) ||
+      !/^[a-f0-9]{64}$/.test(entry.sha256) || !entry.file.endsWith('.' + entry.sha256 + '.json')) throw new Error('ABI manifest tidak valid.')
+  return m
+}
