@@ -3,11 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { configuredEnvironment, deploymentProfiles } from "@/lib/tunas/domain";
 import { mountLandingMotion } from "./landing-motion";
 import "./landing.css";
 
 const percentage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const weth = new Intl.NumberFormat("en", { maximumFractionDigits: 4 });
+const deploymentEnvironment = configuredEnvironment(process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT);
+const demoLabel = deploymentEnvironment === "base-sepolia"
+  ? deploymentProfiles[deploymentEnvironment].label
+  : "Local Ethereum fork demo";
 
 export default function Landing() {
   const root = useRef<HTMLDivElement>(null);
@@ -107,7 +112,7 @@ export default function Landing() {
             </div>
             <footer>
               <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
-              <small>Local Ethereum fork demo</small>
+              <small>{demoLabel}</small>
               <a className="text-link" href="#top">Back to top ↑</a>
             </footer>
           </div>

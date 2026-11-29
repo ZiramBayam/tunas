@@ -11,6 +11,15 @@ try {
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(base)
     await page.getByRole('heading', { name: 'Cash out a portion.' }).waitFor()
+    const footerCanvas = await page.evaluate(() => ({
+      closing: getComputedStyle(document.querySelector('#demo')).backgroundColor,
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      scrollbar: getComputedStyle(document.documentElement).scrollbarWidth,
+    }))
+    assert.equal(footerCanvas.html, footerCanvas.closing)
+    assert.equal(footerCanvas.body, footerCanvas.closing)
+    assert.equal(footerCanvas.scrollbar, 'none')
     await page.locator('.tiles span').first().waitFor({ state: 'attached' })
     await page.getByRole('link', { name: 'Try a split' }).click()
     await page.waitForFunction(() => location.hash === '#split' &&
@@ -74,7 +83,7 @@ try {
       await review.click()
       await dialog.getByRole('link', { name: /Open app/ }).click()
       await page.waitForURL(base + '/app')
-      await page.getByRole('heading', { name: 'Cairkan sebagian', exact: true }).waitFor()
+      await page.getByRole('heading', { name: 'Sell withdrawal rights.', exact: true }).waitFor()
     }
     await page.close()
     console.log(`PASS ${width}px: receipt alignment, live split, review and reduced motion`)

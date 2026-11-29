@@ -1,3 +1,7 @@
+html:has(.tunas-landing),
+body:has(.tunas-landing) { background: #0c281d; }
+html:has(.tunas-landing) { scrollbar-width: none; }
+
 .tunas-landing {
     --ink: #0c281d; --base: #ecece0; --paper: #f5eedb; --acid: #e2efa8;
     --muted: #475950; --line: #a7b4a5;
