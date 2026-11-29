@@ -8,7 +8,7 @@ import { bidIssue, canClaimRaw, nextSaleStep, salePreview } from '@/lib/tunas/do
 import { locateTransaction, replacementReason, type ReplacementReason } from '@/lib/tunas/recovery'
 
 export const actionLabels = {
-  approveNft: 'Approve NFT', wrap: 'Wrap NFT', approveReceipt: 'Approve receipt', approvePermit: 'Approve router in Permit2',
+  approveNft: 'Approve NFT', wrap: 'Wrap NFT', approveReceipt: 'Approve receipt', approvePermit: 'Authorize this sale',
   quote: 'Get quote', sell: 'Confirm in wallet', claim: 'Claim to wrapper', claimRaw: 'Claim ETH',
   redeem: 'Redeem WETH', unwrap: 'Return NFT',
 }

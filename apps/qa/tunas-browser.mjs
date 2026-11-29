@@ -71,7 +71,7 @@ try {
   await page.evaluate(()=>window.testWallet.chain('0x1'))
   await page.getByText('Switch to the local Ethereum fork to enable transactions.',{exact:true}).waitFor()
   assert.equal(sent.length,0)
-  await page.getByRole('button',{name:'Switch to local Ethereum fork',exact:true}).click()
+  await page.getByRole('region',{name:'Sale action'}).getByRole('button',{name:'Switch to local Ethereum fork',exact:true}).click()
   await page.getByLabel('Receipt units to sell',{exact:true}).fill('10')
   results.push('Capacity guard and wrong-network guard send no transactions PASS')
   await page.evaluate(()=>window.testWallet.mismatch(true))
@@ -98,7 +98,7 @@ try {
   await page.getByTestId('tx-message').filter({hasText:/Approve NFT confirmed/}).waitFor()
   await page.getByLabel('Receipt units to sell',{exact:true}).fill('10')
   results.push('Submitted hash survives reload; recovery checks receipt and refreshes state PASS')
-  for(const name of ['Wrap NFT','Approve receipt','Approve router in Permit2']) {
+  for(const name of ['Wrap NFT','Approve receipt','Authorize this sale']) {
     const button=page.getByRole('button',{name,exact:true})
     await button.waitFor(); await button.click()
     await page.getByTestId('tx-message').filter({hasText:/confirmed\. On-chain data updated/}).waitFor()

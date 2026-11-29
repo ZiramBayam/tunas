@@ -4,13 +4,21 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Progress } from '@/components/ui/progress'
 import { ArrowUpRightIcon, ChevronDownIcon } from 'lucide-react'
 import Link from 'next/link'
 import { actionLabels, useTunas } from './provider'
 import { DisplayAmount, EnvironmentStatus, PageIntro, TransactionStatus, Terms, fmt, percent, sourceLabel } from './shared'
-import { bidIssue, nextSaleStep, parseAmount, rights, salePreview, UNIT } from '@/lib/tunas/domain'
+import { bidIssue, nextSaleStep, parseAmount, rights, salePreview } from '@/lib/tunas/domain'
 import type { Quote } from '@/lib/tunas/client'
+
+const saleActionHelp = {
+  approveNft: 'Give Tunas permission to wrap this withdrawal request.',
+  wrap: 'Turn this withdrawal into units so you can sell a portion and keep the rest.',
+  approveReceipt: 'Allow only the amount you entered to be used in the sale.',
+  approvePermit: 'Give the swap router permission to sell this amount.',
+  quote: 'See the minimum WETH you’ll receive before you sign.',
+  sell: 'Check the quote before submitting your sale.',
+}
 
 export function CashOut() {
   const t = useTunas()
@@ -40,16 +48,21 @@ export function CashOut() {
   const blocked = t.busy || t.loading || !t.snapshot || t.network !== t.profile.chainId || t.tx.phase === 'unknown_or_timeout'
   const owned = s ? (s.wrapped && !s.closed ? s.balance : s.owner && !s.claimed ? s.rawNominal : 0n) : 0n
   const maximum = s ? (s.remaining < (s.wrapped ? s.balance : s.nominal) ? s.remaining : s.wrapped ? s.balance : s.nominal) : 0n
-  const retained = preview && s ? rights(preview.retained, s.nominal, s.supply, s.wrapperWeth, false).originalBps : null
-  const expiry = s && s.until > s.now ? s.until - s.now : 0n
+  const kept = preview?.retained ?? (t.account && s ? owned : null)
+  const retained = s && kept !== null ? rights(kept, s.nominal, s.supply, s.wrapperWeth, false).originalBps : null
   const remainingTransactions = s && step && units !== null ? Number(!s.wrapped && !s.nftApproved) + Number(!s.wrapped)
     + Number(s.receiptAllowance < units) + Number(s.permitAmount < units || s.permitExpiry <= s.now) + 1 : null
+  const wrongNetwork = t.account && t.network !== t.profile.chainId
+  const actionLabel = t.tx.phase === 'awaiting_wallet' ? 'Confirm in your wallet…' : t.busy ? 'Processing…' : !t.account ? 'Connect wallet' : wrongNetwork ? 'Switch to ' + t.profile.switchLabel
+    : step === 'sell' ? 'Review quote' : step ? actionLabels[step] : !input && !issue ? 'Enter an amount' : 'Sale unavailable'
+  const actionHelp = t.account && !wrongNetwork && step ? saleActionHelp[step] : null
   const estimatedOutput = quoteValid ? quote!.output : preview?.output
   const quoteExpired = !quoteValid || Boolean(issue)
   const unavailable = !t.snapshot && !t.loading && Boolean(t.error)
   const setAmount = (value: string) => { setInput(value); setQuote(null); setReviewOpen(false) }
   async function act() {
     if (!t.account) { await t.connect(); return }
+    if (wrongNetwork) { await t.switchNetwork(); return }
     if (!s || units === null || !step) return
     if (step === 'quote') {
       const result = await t.getQuote(s.requestId, units)
@@ -67,86 +80,57 @@ export function CashOut() {
     void t.execute('sell', s.requestId, units, quote)
   }
 
-  return <div className="tunas-frame tunas-page">
-    <PageIntro title="Sell withdrawal rights.">Sell part of a {t.profile.explorer ? 'mock Lido' : 'Lido'} withdrawal for WETH and keep your claim to the rest.</PageIntro>
+  return <div className="tunas-frame tunas-page tunas-sell-page">
+    <PageIntro title="Sell withdrawal rights.">Get WETH now and keep your claim to the rest.</PageIntro>
     <EnvironmentStatus />
-    {!unavailable && <div className="tunas-sale-grid">
-      <section className="tunas-sale-form" aria-labelledby="sale-amount-heading">
-        <div className="grid gap-3">
-          <h2 className="tunas-section-title" id="sale-amount-heading">Choose a withdrawal</h2>
-          <div className="tunas-request-picker">
-            <span className="tunas-request-state">Withdrawal request</span>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="tunas-request-title">{s ? 'Request #' + s.requestId : 'Unavailable'}</span>
-              {s && <span className="tunas-request-state">{sourceLabel(s)}</span>}
-            </div>
-            {s && <div className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-              <span>{fmt(s.nominal) + ' units'}</span>
-              {t.account && <span>{fmt(owned)} units in your wallet</span>}
-            </div>}
-            <ChevronDownIcon className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2" aria-hidden />
-            <select aria-label="Request" value={s?.requestId || ''} disabled={!t.snapshot || t.busy} onChange={event => { setSelected(event.target.value); setAmount('') }}>
-              {!t.snapshot && <option value="">Unavailable</option>}
-              {t.snapshot?.requests.map(item => <option key={item.requestId} value={item.requestId}>#{item.requestId} · {item.scene === 'pending' ? 'Pending' : item.scene === 'finalized' ? 'Finalized' : 'Historical'}</option>)}
-            </select>
-          </div>
+    {!unavailable && <section className="tunas-panel tunas-sale-card" aria-label="Sell withdrawal rights">
+      <div className="tunas-request-picker">
+        <span className="tunas-request-state">Withdrawal request</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="tunas-request-title">{s ? 'Request #' + s.requestId : 'Unavailable'}</span>
+          {s && <span className="tunas-request-state">{sourceLabel(s)}</span>}
         </div>
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between gap-2"><label htmlFor="sale-units" className="text-sm font-semibold">Receipt units to sell</label><Button variant="ghost" size="sm" disabled={!s || t.busy || maximum <= 0n} onClick={() => setAmount(fmt(maximum, 18))}>Max</Button></div>
-          <div className="tunas-amount-row">
-            <Input ref={amountField} id="sale-units" className="bg-transparent! px-4 text-[32px]! font-medium tabular-nums" inputMode="decimal" placeholder="0" value={input} onChange={event => setAmount(event.target.value)} disabled={!s || t.busy} aria-invalid={Boolean(inputError)} aria-describedby="sale-help" />
-            <span className="mr-4 text-sm text-muted-foreground">units</span>
-          </div>
-          <p id="sale-help" className={'text-sm ' + (inputError ? 'text-destructive' : 'text-muted-foreground')}>{inputError || (s ? s.wrapped && !t.account ? 'Connect your wallet to check your receipt balance.' : 'Maximum ' + fmt(maximum) + ' units.' : 'Withdrawal data is unavailable.')}</p>
+        {s && <span className="text-sm text-muted-foreground">{fmt(s.nominal)} units</span>}
+        <ChevronDownIcon className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+        <select aria-label="Request" value={s?.requestId || ''} disabled={!t.snapshot || t.busy} onChange={event => { setSelected(event.target.value); setAmount('') }}>
+          {!t.snapshot && <option value="">Unavailable</option>}
+          {t.snapshot?.requests.map(item => <option key={item.requestId} value={item.requestId}>#{item.requestId} · {item.scene === 'pending' ? 'Pending' : item.scene === 'finalized' ? 'Finalized' : 'Historical'}</option>)}
+        </select>
+      </div>
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between gap-2"><label htmlFor="sale-units" className="text-sm font-semibold">Receipt units to sell</label><Button variant="ghost" size="sm" disabled={!s || t.busy || maximum <= 0n} onClick={() => setAmount(fmt(maximum, 18))}>Max</Button></div>
+        <div className="tunas-amount-row">
+          <Input ref={amountField} id="sale-units" className="bg-transparent! px-4 text-[32px]! font-medium tabular-nums" inputMode="decimal" placeholder="0" value={input} onChange={event => setAmount(event.target.value)} disabled={!s || t.busy} aria-invalid={Boolean(inputError)} aria-describedby="sale-help" />
+          <span className="mr-4 text-sm text-muted-foreground">units</span>
         </div>
-        <div className="grid gap-2">
-          <label htmlFor="sale-slider" className="text-sm text-muted-foreground">{preview ? percent(preview.soldBps) + ' of the original withdrawal' : 'Share of the original withdrawal'}</label>
-          <input id="sale-slider" aria-label="Share of the original withdrawal" type="range" className="tunas-slider w-full" aria-valuetext={preview ? percent(preview.soldBps) : '0%'} style={{ '--sold-percent': (preview ? Number(preview.soldBps) / 100 : 0) + '%' } as React.CSSProperties} min="0" max="10000" step="1" value={preview ? Number(preview.soldBps) : 0} disabled={!s || t.busy} onChange={event => s && setAmount(fmt(s.nominal * BigInt(event.target.value) / 10000n, 18))} />
-          <div className="flex justify-between text-xs text-muted-foreground"><span>0%</span><span>100%</span></div>
-          <div className="mt-2 grid grid-cols-4 gap-2">{[10, 25, 50, 75].map(value => <Button className="tunas-preset min-h-10" aria-pressed={preview?.soldBps === BigInt(value * 100)} variant="outline" key={value} disabled={!s || t.busy} onClick={() => s && setAmount(fmt(s.nominal * BigInt(value) / 100n, 18))}>{value}%</Button>)}</div>
-        </div>
-        <div>
-          <div className="tunas-allocation">
-            <div className="tunas-allocation-values">
-              <span>Sold <strong>{preview ? percent(preview.soldBps) : '—'}</strong></span>
-              <span>Kept <strong data-testid="retained-rights">{retained === null ? '—' : percent(retained)}</strong></span>
-            </div>
-            <Progress value={preview ? Number(preview.soldBps) / 100 : 0} aria-label="You sell" />
-          </div>
-          <p className="mt-3 text-sm text-muted-foreground">{preview ? fmt(preview.retained) + ' units follow the actual payout.' : 'Your remaining share follows the queue’s actual payout.'}</p>
-        </div>
-        {issue && <div className="tunas-panel p-4 text-sm" role="status">{issue} {(s?.finalized || s?.settled) && <Link className="ml-2 underline" href="/app/claims">View claims</Link>}</div>}
-        {t.account && s && !s.wrapped && !s.owner && <p className="text-sm text-muted-foreground">This request is held by a different wallet.</p>}
-      </section>
-      <section className="tunas-paper-ticket tunas-estimate" aria-labelledby="sale-result-heading">
-        <h2 id="sale-result-heading" className="font-semibold">Estimated payment</h2>
-        <DisplayAmount testId="weth-output" value={!issue && estimatedOutput !== undefined ? fmt(estimatedOutput) : '—'} unit="WETH" />
-        <p className="text-sm text-muted-foreground">{quoteValid ? 'Simulated sale quote' : 'Indicative amount. Get a quote for the exact minimum.'}</p>
-        {!issue && estimatedOutput !== undefined && <details className="text-sm"><summary className="min-h-10 cursor-pointer content-center text-muted-foreground">View full precision</summary><p className="break-all">{fmt(estimatedOutput, 18)} WETH</p></details>}
-        <div className="border-y border-border py-2">
-          <Terms rows={[
-            ['Bid price', s ? fmt(s.price) + ' WETH' : '—'],
-            ['Bid capacity', s ? fmt(s.remaining) + ' units' : '—'],
-            ['Minimum received', quoteValid ? fmt(quote!.output, 18) + ' WETH' : 'Available after quote'],
-          ]} />
-        </div>
-        <Button ref={reviewAction} className="tunas-first-action" disabled={t.account ? blocked || !step : t.connecting} onClick={act}>
-          {t.busy ? 'Processing…' : !t.account ? 'Connect wallet' : step === 'sell' ? 'Review quote' : step ? actionLabels[step] : 'Sale unavailable'}
-          <ArrowUpRightIcon aria-hidden />
+        <p id="sale-help" className={'text-sm ' + (inputError ? 'text-destructive' : 'text-muted-foreground')}>{inputError || (s ? s.wrapped && !t.account ? 'Connect your wallet to check your receipt balance.' : 'Maximum ' + fmt(maximum) + ' units.' : 'Withdrawal data is unavailable.')}</p>
+      </div>
+      <Terms rows={[
+        [quoteValid ? 'Minimum you receive' : 'Estimated payment', !issue && estimatedOutput !== undefined ? <><strong data-testid="weth-output">{fmt(estimatedOutput, 18)}</strong> WETH</> : <span data-testid="weth-output">—</span>],
+        [preview ? 'You keep' : 'Your share', retained === null || kept === null ? <span data-testid="retained-rights">—</span> : <><strong data-testid="retained-rights">{percent(retained)}</strong> · {fmt(kept, 18)} units</>],
+      ]} />
+      {issue && <p className="text-sm text-muted-foreground" role="status">{issue} {(s?.finalized || s?.settled) && <Link className="ml-2 underline" href="/app/claims">View claims</Link>}</p>}
+      {t.account && s && !s.wrapped && !s.owner && <p className="text-sm text-muted-foreground">This request is held by a different wallet.</p>}
+      <section className="tunas-sale-action" aria-label="Sale action">
+        <Button ref={reviewAction} className="tunas-first-action" disabled={t.account ? (wrongNetwork ? t.busy : blocked || !step) : t.connecting} onClick={act}>
+          {actionLabel}<ArrowUpRightIcon aria-hidden />
         </Button>
-        <p className="text-sm text-muted-foreground">{t.account && remainingTransactions !== null ? remainingTransactions + ' wallet steps remaining. ' : ''}You’ll review the quote before signing a sale.</p>
-        <details className="tunas-disclosure text-sm">
-          <summary>Gas and bid details <ChevronDownIcon className="size-4" aria-hidden /></summary>
-          <Terms rows={[
-            ['Discount to face value', preview && s ? fmt(preview.discount, 18) + ' WETH / ' + percent((UNIT - s.price) * 10000n / UNIT) : '—'],
-            ['Gas estimate from quote', quoteValid ? quote!.gas.toString() + ' gas' : 'Unavailable'],
-            ['Bid expiry', s && s.until > 0n ? new Date(Number(s.until) * 1000).toLocaleString('en-GB') : 'No active bid'],
-            ['Time left on bid', s ? expiry.toString() + ' seconds (chain time)' : '—'],
-          ]} />
-        </details>
+        {actionHelp && <p className="text-sm text-muted-foreground" aria-live="polite">
+          {actionHelp} {remainingTransactions === 1 ? 'One wallet confirmation left.' : remainingTransactions !== null ? `${remainingTransactions} wallet confirmations left.` : ''}
+        </p>}
+        <TransactionStatus />
       </section>
-    </div>}
-    <TransactionStatus />
+      <details className="tunas-disclosure text-sm">
+        <summary>Bid details <ChevronDownIcon className="size-4" aria-hidden /></summary>
+        <Terms rows={[
+          ['Bid price', s ? fmt(s.price) + ' WETH per unit' : '—'],
+          ['Bid capacity', s ? fmt(s.remaining) + ' units' : '—'],
+          ['Bid expiry', s && s.until > 0n ? new Date(Number(s.until) * 1000).toLocaleString('en-GB') : 'No active bid'],
+          ['Gas estimate', quoteValid ? quote!.gas.toString() + ' gas' : 'Available after quote'],
+        ]} />
+      </details>
+    </section>}
+    {unavailable && <TransactionStatus />}
     <Dialog open={reviewOpen && Boolean(quote)} onOpenChange={setReviewOpen}>
       {quote && <DialogContent className="tunas-review-dialog" initialFocus={reviewTitle} finalFocus={() => {
         const target = editRequested.current ? amountField.current : reviewAction.current
