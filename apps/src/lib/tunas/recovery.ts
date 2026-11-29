@@ -5,7 +5,7 @@ type ChainTransaction = { from: Address; to: Address | null; nonce: number; hash
 type RecoveryClient = Pick<Deployment['client'], 'getTransaction' | 'getTransactionCount' | 'getBlockNumber' | 'getBlock'>
 export type ReplacementReason = 'repriced' | 'replaced' | 'cancelled'
 export function replacementReason(pending: PendingTransaction, tx: ChainTransaction): ReplacementReason {
-  if (tx.from.toLowerCase() !== pending.account.toLowerCase()) throw new Error('Sender transaksi pengganti tidak cocok.')
+  if (tx.from.toLowerCase() !== pending.account.toLowerCase()) throw new Error('The replacement transaction sender does not match.')
   if (tx.to?.toLowerCase() === pending.account.toLowerCase() && tx.value === 0n && tx.input === '0x') return 'cancelled'
   if (pending.to?.toLowerCase() === tx.to?.toLowerCase() && pending.input === tx.input && tx.value === 0n) return 'repriced'
   return 'replaced'
@@ -13,7 +13,7 @@ export function replacementReason(pending: PendingTransaction, tx: ChainTransact
 export async function locateTransaction(node: RecoveryClient, pending: PendingTransaction): Promise<{ hash: Hash; reason: ReplacementReason | null }> {
   try {
     const original = await node.getTransaction({ hash: pending.hash })
-    if (original.from.toLowerCase() !== pending.account.toLowerCase()) throw new Error('Sender transaksi tidak cocok.')
+    if (original.from.toLowerCase() !== pending.account.toLowerCase()) throw new Error('The transaction sender does not match.')
     const altered = pending.to && pending.input && replacementReason(pending, original)
     return { hash: pending.hash, reason: altered && altered !== 'repriced' ? altered : null }
   } catch {
@@ -40,5 +40,5 @@ export async function locateTransaction(node: RecoveryClient, pending: PendingTr
       if (transaction && typeof transaction !== 'string') return { hash: transaction.hash, reason: replacementReason(pending, transaction) }
     }
   }
-  throw new Error('Nonce sudah digunakan, tetapi transaksi pengganti belum ditemukan dalam rentang recovery. Periksa RPC wallet sebelum mencoba ulang.')
+  throw new Error('The nonce was used, but the replacement is missing from the recovery window. Check the wallet RPC before trying again.')
 }

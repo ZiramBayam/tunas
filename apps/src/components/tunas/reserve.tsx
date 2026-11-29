@@ -1,19 +1,72 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ChevronDownIcon } from 'lucide-react'
 import { useTunas } from './provider'
-import { EnvironmentStatus, Metric, TransactionHash, fmt, sourceLabel } from './shared'
+import { DisplayAmount, EnvironmentStatus, PageIntro, Terms, TransactionHash, fmt, sourceLabel } from './shared'
 import { bidIssue, UNIT } from '@/lib/tunas/domain'
+import type { RequestState } from '@/lib/tunas/client'
+
+function bidFields(s: RequestState): [string, string][] {
+  return [
+    ['Price per unit', s.until > 0n ? fmt(s.price) + ' WETH' : '—'],
+    ['Bid capacity', s.until > 0n ? fmt(s.remaining) + ' units' : '—'],
+    ['Bid cash', s.until > 0n ? fmt(s.cash) + ' WETH' : '—'],
+    ['Inventory', fmt(s.inventory) + ' units'],
+    ['Expiry', s.until > 0n ? new Date(Number(s.until) * 1000).toLocaleString('en-GB') : 'No active bid'],
+  ]
+}
 
 export function Reserve() {
   const t = useTunas()
   const snapshot = t.snapshot
-  return <div className="tunas-page mx-auto flex w-full max-w-[1184px] flex-1 flex-col gap-6 p-4 md:p-8"><div><h1 className="text-2xl font-semibold tracking-tight">Reserve</h1><p className="mt-2 max-w-prose text-base leading-6 text-muted-foreground">Kas terdanai dan inventory dibaca langsung dari kontrak. Panel baca-saja.</p></div>
+  const cash = [
+    ['Reserve cash', snapshot?.cash],
+    ['Committed to bids', snapshot?.committed],
+    ['Free cash', snapshot?.free],
+  ] as const
+  const requests = snapshot?.requests || []
+  return <div className="tunas-frame tunas-page">
+    <PageIntro title="Reserve">Read-only view of reserve cash, funded bids, and receipt inventory.</PageIntro>
     <EnvironmentStatus />
-    <dl className="grid divide-y border-y md:grid-cols-3 md:divide-x md:divide-y-0"><Metric label="Kas reserve" value={snapshot ? fmt(snapshot.cash) + ' WETH' : '—'} detail="Klaim WETH di PoolManager" /><Metric label="Kas berkomitmen" value={snapshot ? fmt(snapshot.committed) + ' WETH' : '—'} detail="Tidak tersedia untuk penarikan bebas" /><Metric label="Kas bebas" value={snapshot ? fmt(snapshot.free) + ' WETH' : '—'} detail="Kas dikurangi komitmen" /></dl>
-    <Card><CardHeader><CardTitle>Request dan inventory</CardTitle><CardDescription>Inventory receipt adalah klaim ERC6909 milik reserve di PoolManager.</CardDescription></CardHeader><CardContent><Table><TableHeader><TableRow>{['Request', 'Status', 'Harga / unit', 'Kapasitas', 'Kas bid', 'Inventory', 'Expiry'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{snapshot?.requests.map(s => <TableRow key={s.requestId}><TableCell>#{s.requestId}</TableCell><TableCell className="min-w-44">{bidIssue(s) || 'Bid didanai'}<span className="block text-sm text-muted-foreground">{sourceLabel(s)}</span></TableCell><TableCell>{fmt(s.price)} WETH</TableCell><TableCell>{fmt(s.remaining)} units</TableCell><TableCell>{fmt(s.cash)} WETH</TableCell><TableCell>{fmt(s.inventory)} units</TableCell><TableCell className="min-w-40">{s.until > 0n ? new Date(Number(s.until) * 1000).toLocaleString('id-ID') : 'Tidak ada bid'}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
-    <Card><CardHeader><CardTitle>Haircut dan biaya</CardTitle></CardHeader><CardContent className="max-w-prose space-y-4 text-sm"><p className="text-base font-medium">Haircut break-even sebelum biaya: {snapshot?.requests.filter(s => s.price > 0n).map(s => '#' + s.requestId + ': ' + (Number((UNIT - s.price) * 10000n / UNIT) / 100).toLocaleString('id-ID') + '%').join('; ') || 'Belum tersedia'}.</p><p className="text-muted-foreground">Asumsi biaya yang dialokasikan adalah 0 WETH per unit. Setelah biaya c, batas haircut impas adalah 1 − harga − c. Biaya operator, recovery dan modal belum dialokasikan pada run ini. Ini bukan jaminan profit reserve.</p><p className="text-muted-foreground">Operasi fund, bid, release dan recycle tetap dilakukan melalui skrip operator.</p></CardContent></Card>
-    {t.deployment?.manifest.transactions && <Card><CardHeader><CardTitle>Bukti deployment tercatat</CardTitle><CardDescription>Hash transaksi pada manifest deployment aktif.</CardDescription></CardHeader><CardContent className="space-y-4">{Object.entries(t.deployment.manifest.transactions).map(([name, transaction]) => <div key={name} className="space-y-2 text-sm"><p className="font-medium">{name} · block {transaction.blockNumber}</p><p className="break-all font-mono text-sm"><TransactionHash hash={transaction.hash} explorer={t.profile.explorer} /></p></div>)}</CardContent></Card>}
+    <dl className="tunas-reserve-cash">
+      {cash.map(([label, balance]) => <div key={label}><dt>{label}</dt><dd>
+        <DisplayAmount value={balance === undefined ? '—' : fmt(balance)} unit="WETH" />
+      </dd></div>)}
+    </dl>
+    <section aria-labelledby="reserve-inventory">
+      <h2 className="tunas-section-title mb-4" id="reserve-inventory">Requests & inventory</h2>
+      <div className="tunas-panel tunas-reserve-table-wrap">
+        <table className="tunas-reserve-table">
+          <thead><tr>{['Request', 'Status', 'Price per unit', 'Bid capacity', 'Bid cash', 'Inventory', 'Expiry'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{requests.map(s => <tr key={s.requestId}>
+            <td>#{s.requestId}</td>
+            <td>{bidIssue(s) || 'Funded bid'}<span className="block text-muted-foreground">{sourceLabel(s)}</span></td>
+            {bidFields(s).map(([label, value]) => <td key={label}>{value}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="tunas-reserve-mobile">
+        {requests.map(s => <article className="tunas-panel tunas-claim-card" key={s.requestId}>
+          <div><h3>Request #{s.requestId}</h3><p className="mt-1 text-sm text-muted-foreground">{bidIssue(s) || 'Funded bid'} · {sourceLabel(s)}</p></div>
+          <Terms rows={bidFields(s)} />
+        </article>)}
+      </div>
+    </section>
+    <div className="grid gap-x-8 md:grid-cols-2">
+      <details className="tunas-disclosure">
+        <summary>Haircut & costs <ChevronDownIcon className="size-4" aria-hidden /></summary>
+        <div className="space-y-3 pb-4 text-sm">
+          <p>Break-even haircut before costs {requests.filter(s => s.price > 0n).map(s => '#' + s.requestId + ' · ' + (Number((UNIT - s.price) * 10000n / UNIT) / 100).toLocaleString('en-GB') + '%').join(', ') || 'Unavailable'}.</p>
+          <p className="text-muted-foreground">Per-unit costs reduce the break-even haircut by the same amount. The demo excludes operator, recovery, and capital costs.</p>
+        </div>
+      </details>
+      {t.deployment?.manifest.transactions && <details className="tunas-disclosure">
+        <summary>Deployment transactions <ChevronDownIcon className="size-4" aria-hidden /></summary>
+        <div className="grid gap-4 pb-4 text-sm">{Object.entries(t.deployment.manifest.transactions).map(([name, tx]) => <div key={name}>
+          <p className="font-medium">{name} · block {tx.blockNumber}</p>
+          <p className="break-all font-mono"><TransactionHash hash={tx.hash} explorer={t.profile.explorer} /></p>
+        </div>)}</div>
+      </details>}
+    </div>
   </div>
 }

@@ -160,17 +160,8 @@
   input { caret-color: var(--foreground); }
   input[type=range] { accent-color: var(--primary); }
 }
-.tunas-page h1 { font-size: 36px; font-weight: 600; line-height: 48px; letter-spacing: -0.03em; }
-.tunas-page .tunas-output { font-size: 48px; font-weight: 600; line-height: 56px; letter-spacing: -0.03em; }
-.tunas-page .tunas-output-unit { font-size: 20px; line-height: 32px; font-weight: 400; letter-spacing: 0; }
-.tunas-page .tunas-rights [data-slot=progress-track] { height: 16px; background: var(--retained); }
-.tunas-page .tunas-rights [data-slot=progress-indicator] { background: var(--watermelon); }
 [data-slot=sidebar-inset] { box-shadow: none; }
 [data-slot=sidebar-menu-button][data-active=true] { font-weight: 600; }
-@media(max-width: 767px) {
-  .tunas-page h1 { font-size: 28px; line-height: 40px; }
-  .tunas-page .tunas-output { font-size: 36px; line-height: 48px; }
-}
 @media(prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
@@ -183,4 +174,3 @@
 .tunas-slider::-moz-range-progress { height: 8px; border-radius: 8px; background: var(--watermelon); }
 .tunas-slider::-moz-range-thumb { width: 24px; height: 24px; box-sizing: border-box; border: 4px solid var(--card); border-radius: 50%; background: var(--primary); }
 .tunas-slider:disabled { cursor: default; opacity: 0.6; }
-.tunas-detail-note { color: var(--muted-foreground); font-size: 14px; font-weight: 400; line-height: 24px; }

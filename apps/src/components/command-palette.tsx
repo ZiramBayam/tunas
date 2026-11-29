@@ -15,9 +15,9 @@ export function CommandPalette() {
     document.addEventListener('keydown', down)
     return () => document.removeEventListener('keydown', down)
   }, [])
-  return <CommandDialog open={open} onOpenChange={setOpen} title="Navigasi Tunas" description="Cari halaman atau ganti tema"><Command><CommandInput placeholder="Cari di Tunas…" /><CommandList><CommandEmpty>Tidak ada hasil.</CommandEmpty><CommandGroup heading="Halaman">{[
-    { label: 'Cairkan sebagian', href: '/app', icon: ArrowLeftRightIcon },
-    { label: 'Hak tersisa', href: '/app/claims', icon: WalletIcon },
+  return <CommandDialog open={open} onOpenChange={setOpen} title="Navigate Tunas" description="Find a page or change the theme"><Command><CommandInput placeholder="Search Tunas…" /><CommandList><CommandEmpty>No results.</CommandEmpty><CommandGroup heading="Pages">{[
+    { label: 'Sell rights', href: '/app', icon: ArrowLeftRightIcon },
+    { label: 'Claims', href: '/app/claims', icon: WalletIcon },
     { label: 'Reserve', href: '/app/reserve', icon: LandmarkIcon },
-  ].map(item => <CommandItem key={item.href} onSelect={() => { setOpen(false); router.push(item.href) }}><item.icon className="mr-2 size-4" />{item.label}</CommandItem>)}</CommandGroup><CommandGroup heading="Tema">{[['Terang', 'light'], ['Gelap', 'dark'], ['Ikuti sistem', 'system']].map(([label, theme]) => <CommandItem key={theme} onSelect={() => { setTheme(theme); setOpen(false) }}>{label}</CommandItem>)}</CommandGroup></CommandList></Command></CommandDialog>
+  ].map(item => <CommandItem key={item.href} onSelect={() => { setOpen(false); router.push(item.href) }}><item.icon className="mr-2 size-4" />{item.label}</CommandItem>)}</CommandGroup><CommandGroup heading="Theme">{[['Light', 'light'], ['Dark', 'dark'], ['System', 'system']].map(([label, theme]) => <CommandItem key={theme} onSelect={() => { setTheme(theme); setOpen(false) }}>{label}</CommandItem>)}</CommandGroup></CommandList></Command></CommandDialog>
 }

@@ -13,9 +13,9 @@ test('receipt parsing keeps 18 decimals and rejects scientific, signed and over-
 })
 test('sell preview floors output, enforces capacity and wallet balance',()=>{
   assert.equal(salePreview(offer,10n*U).output,995n*U/100n)
-  assert.throws(()=>salePreview(offer,21n*U),/kapasitas/)
-  assert.throws(()=>salePreview({...offer,wrapped:true,balance:5n*U},10n*U),/saldo/)
-  assert.throws(()=>salePreview(offer,0n),/jumlah/i)
+  assert.throws(()=>salePreview(offer,21n*U),/bid capacity/)
+  assert.throws(()=>salePreview({...offer,wrapped:true,balance:5n*U},10n*U),/receipt balance/)
+  assert.throws(()=>salePreview(offer,0n),/receipt amount/i)
 })
 test('terminal and exactly expired source never has executable bid',()=>{
   assert.equal(bidIssue(offer),null)
@@ -23,8 +23,8 @@ test('terminal and exactly expired source never has executable bid',()=>{
     assert.ok(bidIssue({...offer,...change}))
 })
 test('a request without a bid displays as unfunded and a past bid as expired',()=>{
-  assert.match(bidIssue({...offer,price:0n,remaining:0n,cash:0n,until:0n}),/belum ada bid/i)
-  assert.match(bidIssue({...offer,until:offer.now}),/kedaluwarsa/i)
+  assert.match(bidIssue({...offer,price:0n,remaining:0n,cash:0n,until:0n}),/no funded bid/i)
+  assert.match(bidIssue({...offer,until:offer.now}),/expired/i)
 })
 test('original rights use issuance denominator after reserve burn; zero supply and zero payout valid',()=>{
   assert.deepEqual(rights(90n*U,100n*U,90n*U,9n*U,true),{originalBps:9000n,redeemable:9n*U})

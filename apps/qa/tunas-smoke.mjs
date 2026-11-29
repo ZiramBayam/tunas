@@ -23,11 +23,11 @@ try {
   const page = await context.newPage()
   page.on('pageerror', error => errors.push(error.message))
   page.setDefaultTimeout(90000)
-  for (const [route, title] of [['app', 'Cairkan sebagian'], ['app/claims', 'Hak tersisa'], ['app/reserve', 'Reserve']]) {
+  for (const [route, title] of [['app', 'Sell withdrawal rights.'], ['app/claims', 'Claims'], ['app/reserve', 'Reserve']]) {
     await page.goto('http://127.0.0.1:5173/' + route)
     await page.getByRole('heading', { name: title, exact: true }).waitFor()
     await page.getByText(route === 'app/reserve' ? '100 WETH' : '100 units', { exact: true }).first().waitFor()
-    if (route === 'app') await page.getByLabel('Receipt units', { exact: true }).fill('10')
+    if (route === 'app') await page.getByLabel('Receipt units to sell', { exact: true }).fill('10')
     const appErrors = await page.locator('[role="alert"].text-destructive').allTextContents()
     assert.deepEqual(appErrors, [])
     await page.waitForTimeout(250)
@@ -38,7 +38,7 @@ try {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('http://127.0.0.1:5173/app')
     await page.getByText('100 units', { exact: true }).first().waitFor()
-    await page.getByLabel('Receipt units', { exact: true }).fill('10')
+    await page.getByLabel('Receipt units to sell', { exact: true }).fill('10')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.waitForTimeout(250)
     await page.screenshot({ path: `${output}/dashboard-final-mobile-${width}.png`, fullPage: true, style: 'nextjs-portal {visibility:hidden}' })
@@ -46,7 +46,7 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Cari di Tunas…').waitFor()
+  await page.getByPlaceholder('Search Tunas…').waitFor()
   assert.equal(await page.getByText('Send to', { exact: false }).count(), 0)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Toggle theme', exact: true }).click()

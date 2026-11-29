@@ -17,9 +17,9 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Tunas · Hak withdrawal, lebih leluasa",
-  description: "Cairkan sebagian hak withdrawal Lido menjadi WETH dan pertahankan sisa hak payout aktual.",
-  openGraph: { title: "Tunas", description: "Cairkan sebagian. Sisa hak tetap milikmu.", type: "website" },
+  title: "Tunas · Sell withdrawal rights",
+  description: "Sell part of a Lido withdrawal for WETH and keep your claim to the rest.",
+  openGraph: { title: "Tunas", description: "Cash out a portion and keep the remaining rights.", type: "website" },
 };
 
 export default function RootLayout({
@@ -29,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="id"
+      lang="en"
       className={`${dmSans.variable} ${geistMono.variable} h-full antialiased font-sans`}
       suppressHydrationWarning
     >

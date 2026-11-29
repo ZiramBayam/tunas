@@ -19,15 +19,15 @@ declare global { interface Window { ethereum?: EIP1193Provider } }
 
 export async function loadDeployment() {
   const response = await fetch('/api/deployment/' + deploymentProfile.directory + deploymentProfile.manifest, { cache: 'no-store' })
-  if (!response.ok) throw new Error('Deployment ' + deploymentProfile.walletLabel + ' belum tersedia.')
+  if (!response.ok) throw new Error('Deployment ' + deploymentProfile.walletLabel + ' is unavailable.')
   const manifest = validateManifest(await response.json(), environment)
   const abis: Record<string, Abi> = {}
   await Promise.all(Object.entries(manifest.build.abis).map(async ([name, entry]) => {
     const file = await fetch('/api/deployment/' + entry.file, { cache: 'no-store' })
-    if (!file.ok) throw new Error('ABI deployment belum tersedia.')
+    if (!file.ok) throw new Error('The deployment ABI is unavailable.')
     const bytes = await file.arrayBuffer()
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(v => v.toString(16).padStart(2, '0')).join('')
-    if (hash !== entry.sha256) throw new Error('ABI tidak cocok dengan deployment.')
+    if (hash !== entry.sha256) throw new Error('The ABI does not match the deployment.')
     abis[name] = JSON.parse(new TextDecoder().decode(bytes))
   }))
   const client = createPublicClient({ chain: chain(manifest.rpcUrl),
@@ -41,7 +41,7 @@ export type Deployment = Awaited<ReturnType<typeof loadDeployment>>
 export async function verifyDeployment(d: Deployment, walletRpc?: Pick<Deployment['client'], 'getChainId' | 'getBlock' | 'getTransactionReceipt' | 'getCode'>) {
   const { manifest: m } = d
   const client = walletRpc || d.client
-  if (await client.getChainId() !== m.chainId) throw new Error('Chain ID RPC berbeda dari manifest.')
+  if (await client.getChainId() !== m.chainId) throw new Error('The RPC chain ID differs from the manifest.')
   const [fork, anchor, receipt] = await Promise.all([
     m.environment === 'local-fork' ? client.getBlock({ blockNumber: BigInt(m.forkBlockNumber) }) : null,
     client.getBlock({ blockNumber: BigInt(m.deploymentBlockNumber) }),
@@ -50,10 +50,10 @@ export async function verifyDeployment(d: Deployment, walletRpc?: Pick<Deploymen
   if ((m.environment === 'local-fork' && fork?.hash !== m.forkBlockHash) ||
       (m.environment === 'base-sepolia' && receipt.blockHash !== m.deploymentBlockHash) ||
       anchor.hash !== m.deploymentBlockHash || receipt.status !== 'success')
-    throw new Error('Blok atau transaksi deployment berbeda dari manifest.')
+    throw new Error('The deployment block or transaction differs from the manifest.')
   await Promise.all(Object.entries(m.contracts).map(async ([name, address]) => {
     const code = await client.getCode({ address })
-    if (!code || keccak256(code) !== m.codeHashes[name]) throw new Error('Bytecode ' + name + ' berbeda dari manifest.')
+    if (!code || keccak256(code) !== m.codeHashes[name]) throw new Error('Bytecode ' + name + ' differs from the manifest.')
   }))
 }
 export type RequestState = SaleState & {
@@ -76,7 +76,7 @@ export async function readSnapshot(d: Deployment, account?: Address): Promise<Sn
       const receipt = scene.receipt
       const code = await client.getCode({ address: receipt, blockNumber: block.number })
       const expected = '0x363d3d373d3d3d363d73' + m.contracts.implementation.slice(2).toLowerCase() + '5af43d82803e903d91602b57fd5bf3'
-      if (code?.toLowerCase() !== expected) throw new Error('Receipt clone tidak cocok deployment.')
+      if (code?.toLowerCase() !== expected) throw new Error('The receipt clone does not match the deployment.')
       const core = <T>(name: string, args: readonly unknown[] = []) => read<T>(receipt, abis.implementation, name, args)
       const [registered, boundQueue, boundWeth, id, status, bid, wrapped, closed, settled, nominal, supply, balance, wrapperWeth, inventory] = await Promise.all([
         read<boolean>(m.contracts.factory, abis.factory, 'created', [receipt]), core<Address>('queue'), core<Address>('weth'), core<bigint>('requestId'),
@@ -88,11 +88,11 @@ export async function readSnapshot(d: Deployment, account?: Address): Promise<Sn
         read<bigint>(m.contracts.poolManager, abis.poolManager, 'balanceOf', [m.contracts.hook, BigInt(receipt)]),
       ])
       if (!registered || id.toString() !== scene.requestId || boundQueue.toLowerCase() !== m.contracts.queue.toLowerCase() || boundWeth.toLowerCase() !== m.contracts.weth.toLowerCase())
-        throw new Error('Binding receipt tidak cocok deployment.')
+        throw new Error('The receipt bindings do not match the deployment.')
       const source = status[0]
-      if (!source || source.amountOfStETH <= 0n) throw new Error('Status source tidak dapat diperiksa.')
+      if (!source || source.amountOfStETH <= 0n) throw new Error('The withdrawal status could not be verified.')
       if (wrapped && !closed && !settled && !source.isClaimed && source.owner.toLowerCase() !== receipt.toLowerCase())
-        throw new Error('Custody NFT tidak sesuai wrapper.')
+        throw new Error('The NFT custody does not match the wrapper.')
       let nftApproved = false, receiptAllowance = 0n, permitAmount = 0n, permitExpiry = 0n
       if (account) {
         if (!wrapped && !source.isClaimed) {
@@ -114,7 +114,7 @@ export async function readSnapshot(d: Deployment, account?: Address): Promise<Sn
         nftApproved, receiptAllowance, permitAmount, permitExpiry, wrapperWeth, inventory }
     })),
   ])
-  if (committed > cash) throw new Error('Kas reserve tidak sesuai komitmen.')
+  if (committed > cash) throw new Error('Reserve cash is below committed cash.')
   return { cash, committed, free: cash - committed, walletEth, walletWeth, requests, now: block.timestamp, block: block.number }
 }
 export type Quote = { output: bigint; gas: bigint; units: bigint; price: bigint; until: bigint; receipt: Address; deploymentId: Hash }
@@ -135,26 +135,26 @@ export async function actionCall(d: Deployment, action: Action, s: RequestState,
   if (action === 'approveReceipt') return core('approve', [c.permit2, units])
   if (action === 'approvePermit') return { to: c.permit2, data: encodeFunctionData({ abi: permitAbi, functionName: 'approve', args: [s.receipt, c.router, units, Number(s.until)] }) }
   if (action === 'sell') {
-    if (!quote) throw new Error('Quote harus disetujui terlebih dahulu.')
+    if (!quote) throw new Error('Review and approve the quote first.')
     return { to: c.router, data: saleCalldata(s.receipt, c.weth, c.hook, units, quote.output, quote.until) }
   }
   if (action === 'redeem') return core('redeem', [units, account])
   if (action === 'unwrap') return core('unwrap', [account])
   const last = await d.client.readContract({ address: c.queue, abi: queueExtraAbi, functionName: 'getLastCheckpointIndex' })
   const hints = await d.client.readContract({ address: c.queue, abi: queueExtraAbi, functionName: 'findCheckpointHints', args: [[BigInt(s.requestId)], 1n, last] })
-  if (hints.length !== 1) throw new Error('Checkpoint hint belum tersedia.')
+  if (hints.length !== 1) throw new Error('The checkpoint hint is unavailable.')
   if (action === 'claim') return core('claim', [hints[0]])
   return { to: c.queue, data: encodeFunctionData({ abi: queueExtraAbi, functionName: 'claimWithdrawals', args: [[BigInt(s.requestId)], hints] }) }
 }
 export function injectedWallet(d?: Deployment | null) {
-  if (!window.ethereum) throw new Error('Wallet Ethereum belum tersedia di browser.')
+  if (!window.ethereum) throw new Error('No Ethereum wallet is available in this browser.')
   return createWalletClient({ chain: chain(d?.manifest.rpcUrl), transport: custom(window.ethereum) })
 }
 export async function verifyWalletDeployment(d: Deployment) {
-  if (!window.ethereum) throw new Error('Wallet belum terhubung.')
+  if (!window.ethereum) throw new Error('The wallet is disconnected.')
   const walletRpc = createPublicClient({ chain: d.client.chain, transport: custom(window.ethereum) })
   try { await verifyDeployment(d, walletRpc) }
-  catch { throw new Error('Deployment pada RPC wallet berbeda atau belum dapat diperiksa. Gunakan ' + deploymentProfile.walletLabel + ' yang sama dengan aplikasi.') }
+  catch { throw new Error('The wallet RPC could not verify the deployment. Use ' + deploymentProfile.walletLabel + ' on your wallet and in the app.') }
 }
 export function sameAccount(a?: string, b?: string) { return Boolean(a && b && a.toLowerCase() === b.toLowerCase()) }
 export function checksum(address: string) { return getAddress(address) }

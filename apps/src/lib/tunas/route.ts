@@ -28,7 +28,7 @@ export const queueExtraAbi = parseAbi([
 ])
 export function saleCalldata(receipt: Address, weth: Address, hook: Address, units: bigint, minimum: bigint, until: bigint) {
   if (units <= 0n || units >= 2n ** 128n || minimum <= 0n || minimum >= 2n ** 128n || until <= 1n)
-    throw new Error('Jumlah atau deadline Router tidak valid.')
+    throw new Error('The router amount or deadline is invalid.')
   const key = poolKey(receipt, weth, hook)
   const swap = encodeAbiParameters([{ type: 'tuple', components: [
     { name: 'poolKey', type: 'tuple', components: poolComponents }, { name: 'zeroForOne', type: 'bool' },

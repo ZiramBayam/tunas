@@ -23,24 +23,24 @@ export function formatAmount(value: bigint, precision = 6) {
   return (negative ? '-' : '') + (abs / UNIT).toString() + (fraction ? '.' + fraction : '')
 }
 export function bidIssue(s: SaleState): string | null {
-  if (s.claimed || s.settled) return 'Request sudah diklaim. Periksa hak redeem.'
-  if (s.finalized) return 'Request sudah siap diklaim.'
-  if (s.closed) return 'Wrapper sudah ditutup permanen.'
-  const unfunded = 'Belum ada bid yang didanai untuk request ini.'
+  if (s.claimed || s.settled) return 'This request has been claimed. Check your redeemable balance.'
+  if (s.finalized) return 'This request is ready to claim.'
+  if (s.closed) return 'The wrapper is permanently closed.'
+  const unfunded = 'This request has no funded bid.'
   if (s.until === 0n) return unfunded
-  if (s.until <= s.now) return 'Bid sudah kedaluwarsa.'
-  if (s.remaining <= 0n) return 'Kapasitas bid sudah habis.'
+  if (s.until <= s.now) return 'The bid has expired.'
+  if (s.remaining <= 0n) return 'The bid has no remaining capacity.'
   if (s.price <= 0n || s.price > UNIT || s.cash < (s.remaining * s.price + UNIT - 1n) / UNIT)
     return unfunded
   return null
 }
 export function salePreview(s: SaleState, units: bigint) {
-  if (units <= 0n || units > s.nominal || units >= 2n ** 128n) throw new Error('Jumlah receipt tidak valid.')
-  if (units > s.remaining) throw new Error('Jumlah melebihi kapasitas bid.')
-  if (s.wrapped && units > s.balance) throw new Error('Jumlah melebihi saldo receipt wallet.')
-  if (s.price <= 0n || s.price > UNIT) throw new Error('Harga bid tidak valid.')
+  if (units <= 0n || units > s.nominal || units >= 2n ** 128n) throw new Error('Enter a valid receipt amount.')
+  if (units > s.remaining) throw new Error('The amount exceeds bid capacity.')
+  if (s.wrapped && units > s.balance) throw new Error('The amount exceeds your receipt balance.')
+  if (s.price <= 0n || s.price > UNIT) throw new Error('The bid price is invalid.')
   const output = units * s.price / UNIT
-  if (output <= 0n) throw new Error('Jumlah terlalu kecil untuk menghasilkan WETH.')
+  if (output <= 0n) throw new Error('The amount is too small to return WETH.')
   return { output, discount: units - output, retained: (s.wrapped ? s.balance : s.nominal) - units,
     soldBps: units * 10000n / s.nominal }
 }
@@ -57,7 +57,7 @@ export function nextSaleStep(s: SaleState, units: bigint, quoted: boolean): Sale
   return quoted ? 'sell' : 'quote'
 }
 export const deploymentProfiles = {
-  'local-fork': { chainId: 31337, label: 'Fork lokal Ethereum', walletLabel: 'fork lokal demo', switchLabel: 'fork lokal',
+  'local-fork': { chainId: 31337, label: 'Local Ethereum fork', walletLabel: 'the local Ethereum fork', switchLabel: 'local Ethereum fork',
     directory: '', manifest: 'local.json', explorer: null },
   'base-sepolia': { chainId: 84532, label: 'Sepolia Demo', walletLabel: 'Base Sepolia', switchLabel: 'Base Sepolia',
     directory: 'base-sepolia/', manifest: 'manifest.json', explorer: 'https://sepolia.basescan.org' },
@@ -68,7 +68,7 @@ export const deploymentAbiFile = /^abi\/[A-Za-z][A-Za-z0-9]*\.[a-f0-9]{64}\.json
 export function configuredEnvironment(value: string | undefined): DeploymentEnvironment {
   if (!value || value === 'local-fork') return 'local-fork'
   if (value === 'base-sepolia') return value
-  throw new Error('NEXT_PUBLIC_TUNAS_DEPLOYMENT tidak valid.')
+  throw new Error('NEXT_PUBLIC_TUNAS_DEPLOYMENT is invalid.')
 }
 
 type Manifest = {
@@ -88,18 +88,18 @@ export function validateManifest(value: unknown, environment: DeploymentEnvironm
   if (!m || m.schemaVersion !== 1 || m.environment !== environment || m.chainId !== profile.chainId ||
       !hash.test(m.deploymentId) || !hash.test(m.deploymentBlockHash) || !/^\d+$/.test(m.deploymentBlockNumber) ||
       !Array.isArray(m.receipts) || !m.build?.abis)
-    throw new Error('Manifest tidak cocok dengan ' + profile.walletLabel + '.')
+    throw new Error('The manifest does not match ' + profile.walletLabel + '.')
   if (m.environment === 'local-fork' && (m.upstreamChainId !== 1 || m.forkBlockNumber !== '26426211' ||
       !hash.test(m.forkBlockHash) || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(m.rpcUrl)))
-    throw new Error('Manifest tidak cocok dengan fork lokal demo.')
+    throw new Error('The manifest does not match the local Ethereum fork.')
   if (m.environment === 'base-sepolia' && m.rpcUrl !== BASE_SEPOLIA_RPC)
-    throw new Error('RPC Base Sepolia pada manifest tidak valid.')
+    throw new Error('The Base Sepolia RPC in the manifest is invalid.')
   for (const name of ['queue', 'weth', 'hook', 'factory', 'implementation', 'poolManager', 'quoter', 'router', 'permit2']) {
-    if (!address.test(m.contracts?.[name]) || !hash.test(m.codeHashes?.[name])) throw new Error('Identitas kontrak tidak valid.')
+    if (!address.test(m.contracts?.[name]) || !hash.test(m.codeHashes?.[name])) throw new Error('The contract identity is invalid.')
   }
-  for (const item of m.receipts) if (!address.test(item.receipt) || !/^\d+$/.test(item.requestId)) throw new Error('Receipt manifest tidak valid.')
+  for (const item of m.receipts) if (!address.test(item.receipt) || !/^\d+$/.test(item.requestId)) throw new Error('The receipt manifest is invalid.')
   for (const entry of Object.values(m.build.abis)) if (!entry.file.startsWith(profile.directory) ||
       !deploymentAbiFile.test(entry.file.slice(profile.directory.length)) ||
-      !/^[a-f0-9]{64}$/.test(entry.sha256) || !entry.file.endsWith('.' + entry.sha256 + '.json')) throw new Error('ABI manifest tidak valid.')
+      !/^[a-f0-9]{64}$/.test(entry.sha256) || !entry.file.endsWith('.' + entry.sha256 + '.json')) throw new Error('The manifest ABI entry is invalid.')
   return m
 }

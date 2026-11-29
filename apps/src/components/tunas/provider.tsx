@@ -8,16 +8,16 @@ import { bidIssue, canClaimRaw, nextSaleStep, salePreview } from '@/lib/tunas/do
 import { locateTransaction, replacementReason, type ReplacementReason } from '@/lib/tunas/recovery'
 
 export const actionLabels = {
-  approveNft: 'Setujui NFT', wrap: 'Bungkus NFT', approveReceipt: 'Setujui receipt', approvePermit: 'Setujui Router di Permit2',
-  quote: 'Periksa quote', sell: 'Jual bagian ini', claim: 'Klaim payout ke wrapper', claimRaw: 'Klaim ETH langsung',
-  redeem: 'Redeem WETH', unwrap: 'Kembalikan NFT',
+  approveNft: 'Approve NFT', wrap: 'Wrap NFT', approveReceipt: 'Approve receipt', approvePermit: 'Approve router in Permit2',
+  quote: 'Get quote', sell: 'Confirm in wallet', claim: 'Claim to wrapper', claimRaw: 'Claim ETH',
+  redeem: 'Redeem WETH', unwrap: 'Return NFT',
 }
 type Tx = { phase: string; message: string; hash?: Hash; action?: string }
 const storageKey = (deployment: string, account: string) => 'tunas:tx:' + deployment + ':' + account.toLowerCase()
 function message(error: unknown) {
   const text = String((error as { shortMessage?: string; message?: string })?.shortMessage || (error as Error)?.message || error)
-  if (/reject|denied|4001/i.test(text)) return 'Permintaan ditolak di wallet. Tidak ada transaksi baru yang dikonfirmasi.'
-  if (/insufficient funds/i.test(text)) return 'ETH tidak cukup untuk gas. WETH hasil penjualan baru diterima setelah transaksi selesai.'
+  if (/reject|denied|4001/i.test(text)) return 'The request was rejected in your wallet.'
+  if (/insufficient funds/i.test(text)) return 'You need ETH for gas before the sale. The sale pays WETH once it confirms.'
   return text.length > 250 ? text.slice(0, 250) : text
 }
 function useTunasState() {
@@ -53,7 +53,7 @@ function useTunasState() {
       return { d, data }
     } catch (reason) {
       if (mounted.current && version === readVersion.current) {
-        setSnapshot(null); setError('Data belum dapat diperiksa. ' + message(reason))
+        setSnapshot(null); setError('Could not verify deployment data. ' + message(reason))
       }
       return null
     } finally { if (mounted.current && version === readVersion.current) setLoading(false) }
@@ -114,8 +114,8 @@ function useTunasState() {
   async function walletGuard(expected: Address, d: Deployment) {
     const wallet = injectedWallet(d)
     const [accounts, id] = await Promise.all([wallet.getAddresses(), wallet.getChainId()])
-    if (!sameAccount(accounts[0], expected) || !sameAccount(accountRef.current, expected)) throw new Error('Akun wallet berubah. Periksa ulang tindakan.')
-    if (id !== d.manifest.chainId) throw new Error('Hubungkan wallet ke ' + deploymentProfile.walletLabel + '.')
+    if (!sameAccount(accounts[0], expected) || !sameAccount(accountRef.current, expected)) throw new Error('The wallet account changed. Review the action again.')
+    if (id !== d.manifest.chainId) throw new Error('Switch your wallet to ' + deploymentProfile.walletLabel + '.')
     await verifyDeployment(d)
     await verifyWalletDeployment(d)
     return wallet
@@ -134,22 +134,23 @@ function useTunasState() {
         current = { ...current, hash: event.transaction.hash }
         localStorage.setItem(key, JSON.stringify(current))
         display({ phase: replacement, hash: current.hash, action: pending.action,
-          message: replacement === 'repriced' ? 'Transaksi dipercepat. Menunggu hash pengganti.' : 'Transaksi diganti. Memeriksa hasil.' })
+          message: replacement === 'repriced' ? 'The transaction was sped up. Waiting for the replacement hash.' : 'The transaction was replaced. Checking the result.' })
       } })
     localStorage.removeItem(key)
     if (replacement === 'cancelled' || replacement === 'replaced') {
       display({ phase: replacement, hash: receipt.transactionHash, action: pending.action,
-        message: replacement === 'cancelled' ? 'Transaksi dibatalkan di wallet.' : 'Transaksi diganti dengan tindakan lain. Tindakan semula belum dianggap berhasil.' })
+        message: replacement === 'cancelled' ? 'The transaction was cancelled in your wallet.' : 'A different transaction replaced the original action.' })
       await refresh(); return
     }
     if (receipt.status !== 'success') {
-      display({ phase: 'reverted', hash: receipt.transactionHash, action: pending.action, message: 'Transaksi revert. Periksa state terbaru sebelum mencoba lagi.' })
+      display({ phase: 'reverted', hash: receipt.transactionHash, action: pending.action, message: 'The transaction reverted. Check the latest state before trying again.' })
       await refresh(); return
     }
-    display({ phase: 'refreshing', hash: receipt.transactionHash, action: pending.action, message: 'Receipt sukses. Membaca ulang saldo dan status.' })
+    display({ phase: 'refreshing', hash: receipt.transactionHash, action: pending.action, message: 'The transaction succeeded. Refreshing balances and status.' })
     const result = await refresh()
+    const confirmedAction = pending.action === 'sell' ? 'Sale' : actionLabels[pending.action]
     display({ phase: result ? 'complete' : 'confirmed', hash: receipt.transactionHash, action: pending.action,
-      message: result ? actionLabels[pending.action] + ' terkonfirmasi; data chain diperbarui.' : 'Transaksi terkonfirmasi, tetapi data terbaru belum dapat diperiksa.' })
+      message: result ? confirmedAction + ' confirmed. On-chain data updated.' : 'The transaction confirmed. Refresh to check the latest data.' })
   }
   useEffect(() => {
     if (!account || !deployment || busyRef.current) return
@@ -157,7 +158,7 @@ function useTunasState() {
       const pending = JSON.parse(localStorage.getItem(storageKey(deployment.manifest.deploymentId, account)) || 'null') as PendingTransaction | null
       if (pending && /^0x[\da-fA-F]{64}$/.test(pending.hash) && pending.deploymentId === deployment.manifest.deploymentId && sameAccount(account, pending.account) &&
           deployment.manifest.receipts.some(item => item.receipt.toLowerCase() === pending.receipt.toLowerCase() && item.requestId === pending.requestId)) {
-        setTx({ phase: 'unknown_or_timeout', hash: pending.hash, action: pending.action, message: 'Ada transaksi tersimpan. Periksa status sebelum mengirim tindakan baru.' })
+        setTx({ phase: 'unknown_or_timeout', hash: pending.hash, action: pending.action, message: 'A saved transaction needs review before you submit another one.' })
       }
     } catch { /* Invalid local metadata never authorizes a transaction. */ }
   }, [account, deployment])
@@ -168,7 +169,7 @@ function useTunasState() {
     if (!value) { await refresh(); return }
     busyRef.current = true; setBusy(true)
     try { await track(deployment, JSON.parse(value)) }
-    catch { setTx(previous => ({ ...previous, phase: 'unknown_or_timeout', message: 'Status masih belum diketahui. Jangan kirim ulang sebelum hash diperiksa.' })) }
+    catch { setTx(previous => ({ ...previous, phase: 'unknown_or_timeout', message: 'The transaction status is unknown. Check the hash before trying again.' })) }
     finally { busyRef.current = false; setBusy(false) }
   }
   async function getQuote(requestId: string, units: bigint) {
@@ -176,13 +177,13 @@ function useTunasState() {
     busyRef.current = true; setBusy(true)
     try {
       const result = await refresh()
-      if (!result) throw new Error('Data belum dapat diperiksa.')
+      if (!result) throw new Error('Could not verify deployment data.')
       const state = result.data.requests.find(item => item.requestId === requestId)!
-      if (nextSaleStep(state, units, false) !== 'quote') throw new Error('Selesaikan custody dan approvals sebelum quote.')
+      if (nextSaleStep(state, units, false) !== 'quote') throw new Error('Finish wrapping and approvals before getting a quote.')
       await walletGuard(account, result.d)
       const quote = await quoteSale(result.d, state, units, account)
       await walletGuard(account, result.d)
-      setTx({ phase: 'idle', message: 'Quote dari simulasi tersedia. Periksa nominal sebelum menjual.' })
+      setTx({ phase: 'idle', message: 'The quote is ready. Review the amount before selling.' })
       return quote
     } catch (reason) { setTx({ phase: 'simulation_failed', message: message(reason) }); return null }
     finally { busyRef.current = false; setBusy(false) }
@@ -192,44 +193,44 @@ function useTunasState() {
     const currentAccount = account
     let submitted: PendingTransaction | null = null
     busyRef.current = true; setBusy(true)
-    setTx({ phase: 'validating', action, message: 'Memeriksa deployment, state dan simulasi.' })
+    setTx({ phase: 'validating', action, message: 'Checking deployment, state, and transaction simulation.' })
     try {
       const result = await refresh()
-      if (!result) throw new Error('Data belum dapat diperiksa.')
+      if (!result) throw new Error('Could not verify deployment data.')
       const { d, data } = result
       const state = data.requests.find(item => item.requestId === requestId)
-      if (!state) throw new Error('Request tidak ditemukan pada deployment aktif.')
+      if (!state) throw new Error('The request is missing from the active deployment.')
       const wallet = await walletGuard(currentAccount, d)
       let freshQuote = acceptedQuote
       if (['approveNft', 'wrap', 'approveReceipt', 'approvePermit', 'sell'].includes(action)) {
         const issue = bidIssue(state)
         if (issue) throw new Error(issue)
         salePreview(state, units)
-        if (nextSaleStep(state, units, Boolean(acceptedQuote)) !== action) throw new Error('Tahap transaksi berubah. Periksa tindakan terbaru.')
+        if (nextSaleStep(state, units, Boolean(acceptedQuote)) !== action) throw new Error('The next action changed. Review the current state.')
         if (action === 'sell') {
           const latest = await quoteSale(d, state, units, currentAccount)
           if (!acceptedQuote || latest.deploymentId !== acceptedQuote.deploymentId || latest.units !== acceptedQuote.units || latest.price !== acceptedQuote.price || latest.until !== acceptedQuote.until ||
               latest.output !== acceptedQuote.output || latest.receipt.toLowerCase() !== acceptedQuote.receipt.toLowerCase())
-            throw new Error('Terms bid berubah. Periksa quote baru dan setujui kembali sebelum menjual.')
+            throw new Error('The bid terms changed. Get and review a new quote before selling.')
           freshQuote = latest
         }
       }
-      if (action === 'claimRaw' && !canClaimRaw(state)) throw new Error('Direct claim ETH tidak tersedia.')
-      if (action === 'claim' && (!state.wrapped || !state.finalized || state.claimed || state.settled || state.closed)) throw new Error('Claim wrapper tidak tersedia.')
-      if (action === 'redeem' && (!state.settled || units <= 0n || units > state.balance)) throw new Error('Jumlah redeem tidak tersedia.')
-      if (action === 'unwrap' && (!state.wrapped || state.settled || state.closed || state.supply === 0n || state.balance !== state.supply)) throw new Error('Unwrap memerlukan seluruh outstanding supply.')
+      if (action === 'claimRaw' && !canClaimRaw(state)) throw new Error('A direct ETH claim is unavailable.')
+      if (action === 'claim' && (!state.wrapped || !state.finalized || state.claimed || state.settled || state.closed)) throw new Error('Claim to wrapper is unavailable.')
+      if (action === 'redeem' && (!state.settled || units <= 0n || units > state.balance)) throw new Error('The requested amount cannot be redeemed.')
+      if (action === 'unwrap' && (!state.wrapped || state.settled || state.closed || state.supply === 0n || state.balance !== state.supply)) throw new Error('Returning the NFT requires the entire outstanding supply.')
       const call = await actionCall(d, action, state, currentAccount, units, freshQuote)
       await d.client.call({ ...call, account: currentAccount })
       const gas = await d.client.estimateGas({ ...call, account: currentAccount })
       const gasPrice = await d.client.getGasPrice()
-      if (data.walletEth === null || data.walletEth < gas * 120n / 100n * gasPrice) throw new Error('ETH tidak cukup untuk gas.')
+      if (data.walletEth === null || data.walletEth < gas * 120n / 100n * gasPrice) throw new Error('You need more ETH for gas.')
       // Confirm recovery storage is available before opening the signing prompt.
       const key = storageKey(d.manifest.deploymentId, currentAccount)
       localStorage.setItem(key + ':check', '1'); localStorage.removeItem(key + ':check')
       await walletGuard(currentAccount, d)
       const nonce = await d.client.getTransactionCount({ address: currentAccount, blockTag: 'pending' })
       const fromBlock = (await d.client.getBlockNumber({ cacheTime: 0 })).toString()
-      setTx({ phase: 'awaiting_wallet', action, message: 'Periksa dan setujui transaksi di wallet.' })
+      setTx({ phase: 'awaiting_wallet', action, message: 'Review and approve the transaction in your wallet.' })
       const hash = await wallet.sendTransaction({ ...call, account: currentAccount, nonce, gas: gas * 120n / 100n })
       submitted = { deploymentId: d.manifest.deploymentId, account: currentAccount, receipt: state.receipt, requestId, action, hash,
         nonce, fromBlock, to: call.to, input: call.data }
@@ -239,11 +240,11 @@ function useTunasState() {
         submitted.nonce = actual.nonce
         localStorage.setItem(storageKey(submitted.deploymentId, currentAccount), JSON.stringify(submitted))
       }
-      setTx({ phase: 'submitted', hash, action, message: 'Transaksi dikirim. Menunggu receipt; belum dianggap berhasil.' })
+      setTx({ phase: 'submitted', hash, action, message: 'Transaction submitted. Waiting for confirmation.' })
       await track(d, submitted)
     } catch (reason) {
-      if (sameAccount(accountRef.current, currentAccount)) setTx({ phase: submitted ? 'unknown_or_timeout' : /ditolak/.test(message(reason)) ? 'wallet_rejected' : 'simulation_failed',
-        action, hash: submitted?.hash, message: submitted ? 'Status transaksi belum diketahui. Periksa hash sebelum mencoba ulang.' : message(reason) })
+      if (sameAccount(accountRef.current, currentAccount)) setTx({ phase: submitted ? 'unknown_or_timeout' : /rejected/.test(message(reason)) ? 'wallet_rejected' : 'simulation_failed',
+        action, hash: submitted?.hash, message: submitted ? 'The transaction status is unknown. Check the hash before trying again.' : message(reason) })
       if (!submitted) await refresh()
     } finally { busyRef.current = false; setBusy(false) }
   }
@@ -257,6 +258,6 @@ export function TunasProvider({ children }: { children: React.ReactNode }) {
 }
 export function useTunas() {
   const context = useContext(TunasContext)
-  if (!context) throw new Error('TunasProvider diperlukan.')
+  if (!context) throw new Error('TunasProvider is required.')
   return context
 }
