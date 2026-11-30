@@ -34,13 +34,22 @@ export function bidIssue(s: SaleState): string | null {
     return unfunded
   return null
 }
-export function salePreview(s: SaleState, units: bigint) {
+function saleOutput(s: SaleState, units: bigint, verifyBalance: boolean) {
   if (units <= 0n || units > s.nominal || units >= 2n ** 128n) throw new Error('Enter a valid receipt amount.')
   if (units > s.remaining) throw new Error('The amount exceeds bid capacity.')
-  if (s.wrapped && units > s.balance) throw new Error('The amount exceeds your receipt balance.')
+  if (verifyBalance && s.wrapped && units > s.balance) throw new Error('The amount exceeds your receipt balance.')
   if (s.price <= 0n || s.price > UNIT) throw new Error('The bid price is invalid.')
   const output = units * s.price / UNIT
   if (output <= 0n) throw new Error('The amount is too small to return WETH.')
+  return output
+}
+export function bidEstimate(s: SaleState, units: bigint) {
+  const issue = bidIssue(s)
+  if (issue) throw new Error(issue)
+  return saleOutput(s, units, false)
+}
+export function salePreview(s: SaleState, units: bigint) {
+  const output = saleOutput(s, units, true)
   return { output, discount: units - output, retained: (s.wrapped ? s.balance : s.nominal) - units,
     soldBps: units * 10000n / s.nominal }
 }
@@ -78,6 +87,7 @@ type Manifest = {
   receipts: { scene: string; requestId: string; receipt: `0x${string}` }[]
   build: { abis: Record<string, { file: string; sha256: string }> }
   transactions?: Record<string, { hash: string; blockNumber: string; gasUsed: string; status: number }>
+  payoutHashes?: `0x${string}`[]
 } & ({ environment: 'local-fork'; upstreamChainId: number; forkBlockNumber: string; forkBlockHash: `0x${string}` }
   | { environment: 'base-sepolia' })
 export function validateManifest(value: unknown, environment: DeploymentEnvironment = 'local-fork'): Manifest {
@@ -98,6 +108,8 @@ export function validateManifest(value: unknown, environment: DeploymentEnvironm
     if (!address.test(m.contracts?.[name]) || !hash.test(m.codeHashes?.[name])) throw new Error('The contract identity is invalid.')
   }
   for (const item of m.receipts) if (!address.test(item.receipt) || !/^\d+$/.test(item.requestId)) throw new Error('The receipt manifest is invalid.')
+  if (m.payoutHashes !== undefined && (!Array.isArray(m.payoutHashes) || m.payoutHashes.length > 20 ||
+      m.payoutHashes.some(item => typeof item !== 'string' || !hash.test(item)))) throw new Error('The payout history manifest is invalid.')
   for (const entry of Object.values(m.build.abis)) if (!entry.file.startsWith(profile.directory) ||
       !deploymentAbiFile.test(entry.file.slice(profile.directory.length)) ||
       !/^[a-f0-9]{64}$/.test(entry.sha256) || !entry.file.endsWith('.' + entry.sha256 + '.json')) throw new Error('The manifest ABI entry is invalid.')

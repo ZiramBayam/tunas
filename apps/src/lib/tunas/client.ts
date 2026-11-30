@@ -1,4 +1,4 @@
-import { createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
+import { createPublicClient, createWalletClient, custom, decodeFunctionResult, defineChain, encodeFunctionData,
   getAddress, http, keccak256, type Abi, type Address, type EIP1193Provider, type Hash, type Hex } from 'viem'
 import { baseSepolia } from 'viem/chains'
 import { BASE_SEPOLIA_RPC, configuredEnvironment, deploymentProfiles, validateManifest, ZERO, type SaleState } from './domain'
@@ -150,6 +150,13 @@ export function injectedWallet(d?: Deployment | null) {
   if (!window.ethereum) throw new Error('No Ethereum wallet is available in this browser.')
   return createWalletClient({ chain: chain(d?.manifest.rpcUrl), transport: custom(window.ethereum) })
 }
+export async function estimateClaim(d: Deployment, s: RequestState, account: Address) {
+  const call = await actionCall(d, 'claim', s, account, 0n)
+  const result = await d.client.call({ ...call, account })
+  if (!result.data || s.supply === 0n) return null
+  const proceeds = decodeFunctionResult({ abi: d.abis.implementation, functionName: 'claim', data: result.data })
+  return typeof proceeds === 'bigint' ? (s.wrapperWeth + proceeds) * s.balance / s.supply : null
+}
 export async function verifyWalletDeployment(d: Deployment) {
   if (!window.ethereum) throw new Error('The wallet is disconnected.')
   const walletRpc = createPublicClient({ chain: d.client.chain, transport: custom(window.ethereum) })
@@ -159,5 +166,5 @@ export async function verifyWalletDeployment(d: Deployment) {
 export function sameAccount(a?: string, b?: string) { return Boolean(a && b && a.toLowerCase() === b.toLowerCase()) }
 export function checksum(address: string) { return getAddress(address) }
 export function isZero(address: string) { return address.toLowerCase() === ZERO }
-export type PendingTransaction = { deploymentId: Hash; account: Address; receipt: Address; requestId: string; action: Action; hash: Hash
-  nonce?: number; fromBlock?: string; to?: Address; input?: Hex }
+export type PendingTransaction = { deploymentId: Hash; account: Address; receipt: Address; requestId: string; action: Action; hash?: Hash
+  nonce?: number; fromBlock?: string; to?: Address; input?: Hex; units?: string }

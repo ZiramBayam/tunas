@@ -89,6 +89,9 @@
   "deploymentBlockNumber": "64741794",
   "deploymentId": "0x84a4c49f869dece4ac9c30b8071811ad87b33e7c16c5a3b3de3cb193f26e05b8",
   "environment": "base-sepolia",
+  "payoutHashes": [
+    "0x37af03d092d7a13b17f54eb5457d47a14627d43bfd0136e16825b5e976cb20e5"
+  ],
   "receipts": [
     {
       "receipt": "0xF5d688F4372b3e4F57f12F10B5bB7ca0daf56674",

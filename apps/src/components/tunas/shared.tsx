@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { RefreshCwIcon, LogOutIcon } from 'lucide-react'
+import { ChevronDownIcon, RefreshCwIcon, LogOutIcon } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -24,16 +24,24 @@ const appNavigation = [
 
 export function AppHeader() {
   const pathname = usePathname()
+  const t = useTunas()
   return <header className="tunas-header">
     <div className="tunas-frame tunas-nav">
-      <Link href="/" aria-label="Tunas home" className="tunas-wordmark">
-        TUNAS
-      </Link>
+      <div className="tunas-nav-brand">
+        <Link href="/" aria-label="Tunas home" className="tunas-wordmark">TUNAS</Link>
+        <span className="tunas-network">{t.profile.label}</span>
+      </div>
       <nav aria-label="App navigation">
         {appNavigation.map(([href, name]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
           className="tunas-nav-link">{name}</Link>)}
       </nav>
-      <div className="tunas-nav-wallet"><ThemeToggle /><WalletButton /></div>
+      {pathname !== '/app/demo' && <div className="tunas-nav-wallet">
+        <div className="tunas-desktop-wallet"><ThemeToggle /><WalletButton /></div>
+        <details className="tunas-wallet-menu">
+          <summary aria-label="Wallet options">{t.account ? t.account.slice(0, 6) + '…' + t.account.slice(-4) : 'Wallet'}<ChevronDownIcon aria-hidden className="size-3" /></summary>
+          <div className="tunas-panel"><WalletButton /><div className="flex items-center gap-1 text-sm"><ThemeToggle />Appearance</div></div>
+        </details>
+      </div>}
     </div>
   </header>
 }
@@ -47,13 +55,12 @@ export function WalletButton() {
     {t.account && <Button variant="ghost" size="icon" aria-label="Disconnect wallet" title="Disconnect wallet" onClick={t.disconnect} disabled={t.busy}><LogOutIcon className="size-4" /></Button>}
   </div>
 }
-export function EnvironmentStatus() {
+export function EnvironmentStatus({ showRefresh = true }: { showRefresh?: boolean }) {
   const t = useTunas()
   return <section className="tunas-environment" aria-label="Wallet and deployment">
-    <div className="tunas-status-line">
-      <span className="tunas-network">{t.profile.label}</span>
+    {showRefresh && <div className="tunas-status-line">
       <Button size="sm" variant="ghost" className="px-2" onClick={() => t.refresh()} disabled={t.loading || t.busy}><RefreshCwIcon className={'size-4 ' + (t.loading ? 'animate-spin' : '')} />Refresh data</Button>
-    </div>
+    </div>}
     <div aria-live="polite" className="space-y-4 [&:not(:empty)]:mt-4">
       {t.loading && !t.snapshot && <p className="rounded-lg border bg-muted/40 p-4 text-sm">Checking deployment, requests, and bids…</p>}
       {t.error && <div className="tunas-panel p-5" role="alert">
@@ -73,19 +80,20 @@ export function PageIntro({ title, children }: { title: string; children: React.
 export function DisplayAmount({ value, unit, testId }: { value: string; unit: string; testId?: string }) {
   return <div className="tunas-amount-display"><span data-testid={testId}>{value}</span>{' '}<span>{unit}</span></div>
 }
-export function TransactionStatus() {
+export function TransactionStatus({ compact = false }: { compact?: boolean }) {
   const t = useTunas()
   if (!t.tx.message) return null
-  return <Card><CardHeader><CardTitle>Transaction status</CardTitle></CardHeader><CardContent className="space-y-4" role="status" aria-live="polite">
+  const content = <>
     <p className="text-sm" data-testid="tx-message">{t.tx.message}</p>
-    {t.tx.hash && <p className="break-all font-mono text-sm" data-testid="tx-hash"><TransactionHash hash={t.tx.hash} explorer={t.profile.explorer} /></p>}
-    {t.tx.phase === 'unknown_or_timeout' && <Button variant="outline" onClick={t.recover} disabled={t.busy}>Check saved transaction</Button>}
-  </CardContent></Card>
+    {t.tx.hash && <p className="break-all text-sm" data-testid="tx-hash"><TransactionHash hash={t.tx.hash} explorer={t.profile.explorer} label={compact ? 'View transaction' : undefined} /></p>}
+    {t.tx.phase === 'unknown_or_timeout' && <Button variant="outline" onClick={t.recover} disabled={t.busy}>Check transaction status</Button>}
+  </>
+  return compact ? <div className="tunas-inline-status" role="status">{content}</div> : <Card><CardHeader><CardTitle>Transaction status</CardTitle></CardHeader><CardContent className="space-y-4" role="status">{content}</CardContent></Card>
 }
 export function Terms({ rows }: { rows: [string, React.ReactNode][] }) {
   return <dl className="tunas-terms">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
 }
 
-export function TransactionHash({ hash, explorer }: { hash: string; explorer: string | null }) {
-  return explorer ? <a href={explorer + '/tx/' + hash} className="underline" target="_blank" rel="noreferrer">{hash}</a> : hash
+export function TransactionHash({ hash, explorer, label }: { hash: string; explorer: string | null; label?: string }) {
+  return explorer ? <a href={explorer + '/tx/' + hash} className="underline" target="_blank" rel="noreferrer">{label ?? hash}</a> : hash
 }

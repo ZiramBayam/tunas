@@ -60,9 +60,14 @@ html:has(.tunas-app),
 .tunas-nav {
   display: grid;
   min-height: 72px;
-  grid-template-columns: clamp(125px, 15.2vw, 219px) 1fr auto;
+  grid-template-columns: max-content 1fr auto;
   align-items: center;
+  column-gap: clamp(16px, 3.5vw, 52px);
 }
+.tunas-nav-brand, .tunas-desktop-wallet { display: flex; align-items: center; gap: 12px; }
+.tunas-nav-brand .tunas-network { color: var(--tunas-muted); font-size: 12px; white-space: nowrap; }
+.tunas-skip { position: absolute; inset: 6px auto auto 6px; z-index: 20; transform: translateY(-150%); padding: 8px 12px; background: var(--tunas-paper); }
+.tunas-skip:focus { transform: none; }
 
 .tunas-wordmark {
   width: max-content;
@@ -86,6 +91,10 @@ html:has(.tunas-app),
 .tunas-nav-link[aria-current=page] { border-color: #588064; font-weight: 700; }
 .tunas-nav-wallet { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 8px; }
 .tunas-wallet-button { background: var(--tunas-fern); color: var(--tunas-ink); border-color: transparent; }
+.tunas-wallet-menu { display: none; position: relative; }
+.tunas-wallet-menu > summary { display: flex; align-items: center; gap: 5px; min-height: 40px; padding-inline: 8px; border-radius: 8px; background: var(--tunas-fern); font-size: 12px; font-weight: 700; cursor: pointer; }
+.tunas-wallet-menu > summary::-webkit-details-marker { display: none; }
+.tunas-wallet-menu > .tunas-panel { position: absolute; z-index: 5; inset: 100% 0 auto auto; margin-top: 6px; padding: 8px; }
 
 .tunas-page {
   display: flex;
@@ -103,37 +112,51 @@ html:has(.tunas-app),
 
 .tunas-page-intro p { margin-top: 14px; max-width: 63ch; color: var(--tunas-muted); font-size: clamp(16px, 1.39vw, 20px); line-height: 1.45; }
 .tunas-environment { margin-top: -12px; }
-.tunas-status-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--tunas-muted); font-size: 13px; }
+.tunas-environment:not(:has(p, .tunas-status-line)) { display: none; }
+.tunas-status-line { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--tunas-muted); font-size: 13px; }
 .tunas-network { display: inline-flex; align-items: center; gap: 8px; }
 .tunas-network::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #588064; }
 .tunas-panel { border: 1px solid var(--tunas-line); border-radius: 16px; background: var(--tunas-paper); }
 .tunas-paper-ticket { background: var(--tunas-ticket); border: 1px solid var(--tunas-line); }
 .tunas-section-title { font-size: clamp(22px, 2vw, 27px); font-weight: 630; line-height: 1.18; letter-spacing: -.035em; }
 
-.tunas-sell-page { max-width: calc(560px + 2 * var(--tunas-gutter)); gap: 22px; }
-.tunas-sell-page .tunas-page-title { font-size: clamp(36px, 4vw, 50px); }
-.tunas-sale-card { display: grid; gap: 18px; padding: clamp(16px, 3vw, 26px); }
+.tunas-sell-page { max-width: calc(500px + 2 * var(--tunas-gutter)); gap: 16px; }
+.tunas-sell-page .tunas-page-title, .tunas-claims-page .tunas-page-title { font-size: clamp(29px, 4vw, 42px); }
+.tunas-sale-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 15px; }
+.tunas-sale-progress li { border-bottom: 1px solid var(--tunas-line); padding-bottom: 7px; font-size: 13px; color: var(--tunas-muted); }
+.tunas-sale-progress li[aria-current=step] { border-bottom: 2px solid var(--tunas-ink); font-weight: 700; color: var(--tunas-ink); }
+.tunas-sale-card { display: grid; gap: 14px; padding: clamp(16px, 2vw, 24px); border-radius: 12px; }
 .tunas-request-picker {
   position: relative;
-  display: grid;
-  gap: 4px;
-  padding: 13px 40px 13px 16px;
-  border: 1px solid var(--tunas-line);
-  border-radius: 12px;
-  background: var(--tunas-paper);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 27px 8px 0;
+  border-bottom: 1px solid var(--tunas-line);
 }
 .tunas-request-picker:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tunas-request-picker select { position: absolute; inset: 0; width: 100%; cursor: pointer; opacity: 0; }
 .tunas-request-picker select:disabled { cursor: default; }
-.tunas-request-title { font-size: 22px; font-weight: 650; line-height: 1.2; }
+.tunas-request-title { font-size: 16px; font-weight: 700; line-height: 1.2; }
 .tunas-request-state { color: var(--tunas-muted); font-size: 13px; }
 .tunas-amount-row { display: flex; align-items: center; overflow: hidden; border: 1px solid var(--tunas-line); border-radius: 10px; background: var(--tunas-paper); }
 .tunas-amount-row:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tunas-amount-row input { min-width: 0; height: 58px; flex: 1; border: 0; border-radius: 0; box-shadow: none; }
 .tunas-amount-row input:focus-visible { outline: 0; box-shadow: none; }
 .tunas-sale-action { display: grid; min-width: 0; gap: 8px; }
-.tunas-first-action { width: 100%; min-height: 54px; justify-content: space-between; border-radius: 8px; background: var(--tunas-lime); color: #0c281d; padding-inline: 15px; }
+.tunas-sale-estimate { border-radius: 6px; background: var(--tunas-ticket); padding: 3px 10px; }
+.tunas-sale-estimate .tunas-terms > div { gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+.tunas-sale-details { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-top: 12px; }
+.tunas-sale-details > details { flex: 1; min-width: 0; }
+.tunas-text-link { width: fit-content; padding-block: 12px; font-size: 14px; font-weight: 650; text-decoration: underline; }
+.tunas-sale-status { display: grid; gap: 6px; }
+.tunas-inline-status { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.tunas-inline-status > button { justify-self: start; }
+.tunas-first-action { width: 100%; min-height: 46px; justify-content: center; border-radius: 8px; background: var(--tunas-lime); color: #0c281d; padding-inline: 12px; white-space: normal; }
 .tunas-first-action:hover { background: #d3e592; color: #0c281d; }
+.tunas-action-link { display: flex; align-items: center; text-align: center; font-weight: 700; }
 
 .tunas-amount-display { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; font-variant-numeric: tabular-nums; }
 .tunas-amount-display > :first-child {
@@ -165,19 +188,20 @@ body:has(.tunas-review-dialog[data-open]) [data-slot=dialog-overlay] { backgroun
 .tunas-review-rows { border-block: 1px solid var(--tunas-line); padding-block: 6px; }
 .tunas-review-tear { border-top: 3px dotted var(--tunas-line); padding-top: 16px; }
 
-.tunas-claims-grid { display: grid; grid-template-columns: minmax(0, 826fr) minmax(0, 473fr); gap: 30px clamp(20px, 2.57vw, 37px); align-items: start; }
+.tunas-claims-page { max-width: calc(612px + 2 * var(--tunas-gutter)); gap: 22px; }
 .tunas-claim-section { display: grid; align-content: start; gap: 14px; min-width: 0; }
-.tunas-claim-section[data-kind=redeem], .tunas-claim-section[data-kind=claim] { grid-column: 1; }
-.tunas-claim-section[data-kind=pending] { grid-column: 2; grid-row: 1 / span 2; }
-.tunas-claim-section[data-kind=complete] { grid-column: 1 / -1; }
 .tunas-claim-card { display: grid; align-content: start; gap: 12px; padding: clamp(16px, 2vw, 26px); }
-.tunas-claim-card[data-kind=redeem] { background: var(--tunas-ticket); }
+.tunas-claim-card:is([data-kind=redeem], [data-kind=claim]) { background: var(--tunas-ticket); }
 .tunas-claim-card[data-kind=pending] { background: var(--tunas-fern); }
-.tunas-claim-card h3 { font-size: 24px; font-weight: 650; line-height: 1.14; letter-spacing: -.035em; }
-.tunas-claim-card .tunas-amount-display > :first-child { font-size: clamp(42px, 5.1vw, 74px); }
-.tunas-claim-card .tunas-amount-display[data-percentage] > :last-child { max-width: 23ch; }
+.tunas-claim-card h3 { font-size: 17px; font-weight: 700; }
+.tunas-claim-share { font-size: clamp(25px, 4vw, 33px); font-weight: 700; }
+.tunas-claim-payout { padding-block: 10px; border-top: 1px solid var(--tunas-line); }
+.tunas-claim-payout .tunas-amount-display > :first-child, .tunas-sale-card .tunas-amount-display > :first-child { font-size: clamp(31px, 5vw, 49px); letter-spacing: -.055em; }
 .tunas-claim-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tunas-claim-actions button { max-width: 100%; white-space: normal; height: auto; min-height: 44px; text-align: left; }
+.tunas-payout-history > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 16px; overflow-wrap: anywhere; }
+.tunas-payout-history > li + li { border-top: 1px solid var(--tunas-line); }
+.tunas-payout-history > li > :last-child { text-align: right; }
 
 .tunas-reserve-cash { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--tunas-forest); color: var(--tunas-light); border-radius: 16px; }
 .tunas-reserve-cash > div { padding: 22px 25px; }
@@ -198,18 +222,22 @@ body:has(.tunas-review-dialog[data-open]) [data-slot=dialog-overlay] { backgroun
 .tunas-disclosure[open] > summary svg { transform: rotate(180deg); }
 
 @media (max-width: 1023px) {
-  .tunas-claims-grid { grid-template-columns: minmax(0, 1fr); }
-  .tunas-claim-section[data-kind] { grid-column: auto; grid-row: auto; }
   .tunas-reserve-table-wrap { display: none; }
   .tunas-reserve-mobile { display: grid; gap: 12px; }
 }
 
 @media (max-width: 760px) {
-  .tunas-nav { grid-template-columns: 1fr auto; min-height: 0; padding-top: 9px; }
-  .tunas-wordmark { font-size: 27px; }
+  .tunas-nav { grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding-top: 9px; column-gap: 8px; }
+  .tunas-nav-brand { gap: 8px; }
+  .tunas-nav-brand .tunas-network { gap: 4px; font-size: 11px; }
+  .tunas-nav-brand .tunas-network::before { display: none; }
+  .tunas-wordmark { font-size: 23px; }
+  .tunas-desktop-wallet { display: none; }
+  .tunas-wallet-menu { display: block; }
   .tunas-nav nav { grid-row: 2; grid-column: 1 / -1; gap: clamp(12px, 5vw, 30px); }
   .tunas-nav-link { min-height: 50px; font-size: 14px; }
-  .tunas-page { gap: 24px; }
+  .tunas-page { gap: 16px; }
+  .tunas-sell-page .tunas-page-title { font-size: clamp(26px, 7vw, 35px); }
   .tunas-amount-display > :first-child { font-size: clamp(46px, 14vw, 67px); }
   .tunas-review-dialog[data-slot=dialog-content] {
     inset: auto 0 0;

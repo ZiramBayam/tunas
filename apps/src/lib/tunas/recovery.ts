@@ -10,19 +10,20 @@ export function replacementReason(pending: PendingTransaction, tx: ChainTransact
   if (pending.to?.toLowerCase() === tx.to?.toLowerCase() && pending.input === tx.input && tx.value === 0n) return 'repriced'
   return 'replaced'
 }
-export async function locateTransaction(node: RecoveryClient, pending: PendingTransaction): Promise<{ hash: Hash; reason: ReplacementReason | null }> {
-  try {
+export async function locateTransaction(node: RecoveryClient, pending: PendingTransaction): Promise<{ hash: Hash; reason: ReplacementReason | null } | null> {
+  const known = pending.hash ? { hash: pending.hash, reason: null } : null
+  if (pending.hash) try {
     const original = await node.getTransaction({ hash: pending.hash })
-    if (original.from.toLowerCase() !== pending.account.toLowerCase()) throw new Error('The transaction sender does not match.')
+    if (original.from.toLowerCase() !== pending.account.toLowerCase()) return known
     const altered = pending.to && pending.input && replacementReason(pending, original)
     return { hash: pending.hash, reason: altered && altered !== 'repriced' ? altered : null }
   } catch {
     // The original hash may disappear when a wallet replaces a pending transaction.
   }
   if (!Number.isSafeInteger(pending.nonce) || pending.nonce! < 0 || !pending.fromBlock || !/^\d+$/.test(pending.fromBlock))
-    return { hash: pending.hash, reason: null }
+    return known
   if (await node.getTransactionCount({ address: pending.account, blockTag: 'latest' }) <= pending.nonce!)
-    return { hash: pending.hash, reason: null }
+    return known
   const match = (tx: ChainTransaction) => tx.nonce === pending.nonce && tx.from.toLowerCase() === pending.account.toLowerCase()
   try {
     const transaction = await node.getTransaction({ sender: pending.account, nonce: pending.nonce! })

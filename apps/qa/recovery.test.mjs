@@ -18,3 +18,20 @@ test('dropped original hash recovers an already-mined replacement by sender and 
   node.getTransactionCount=async()=>7
   assert.deepEqual(await locateTransaction(node,pending),{hash,reason:null})
 })
+
+test('an intent with a lost wallet response stays unconfirmed until a matching transaction is found', async () => {
+  const { locateTransaction } = await import('../src/lib/tunas/recovery.ts')
+  const account = '0x' + '11'.repeat(20)
+  const target = '0x' + '22'.repeat(20)
+  const hash = '0x' + '42'.repeat(32)
+  const pending = { account, nonce: 7, fromBlock: '100', to: target, input: '0x1234' }
+  const node = {
+    getTransaction: async () => { throw new Error('not found') },
+    getTransactionCount: async () => 7,
+    getBlockNumber: async () => 100n,
+    getBlock: async () => ({ transactions: [{ from: account, to: target, nonce: 7, hash, input: '0x1234', value: 0n }] }),
+  }
+  assert.equal(await locateTransaction(node, pending), null)
+  node.getTransactionCount = async () => 8
+  assert.deepEqual(await locateTransaction(node, pending), { hash, reason: 'repriced' })
+})

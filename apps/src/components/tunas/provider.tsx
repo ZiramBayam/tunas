@@ -1,24 +1,30 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import type { Address, Hash } from 'viem'
+import { BaseError, type Address, type Hash } from 'viem'
 import { actionCall, deploymentProfile, injectedWallet, loadDeployment, quoteSale, readSnapshot, sameAccount, verifyDeployment, verifyWalletDeployment,
   type Action, type Deployment, type PendingTransaction, type Quote, type Snapshot } from '@/lib/tunas/client'
 import { bidIssue, canClaimRaw, nextSaleStep, salePreview } from '@/lib/tunas/domain'
 import { locateTransaction, replacementReason, type ReplacementReason } from '@/lib/tunas/recovery'
+import { rememberPayout, salePayment, walletWethPayment } from '@/lib/tunas/payout'
 
 export const actionLabels = {
-  approveNft: 'Approve NFT', wrap: 'Wrap NFT', approveReceipt: 'Approve receipt', approvePermit: 'Authorize this sale',
-  quote: 'Get quote', sell: 'Confirm in wallet', claim: 'Claim to wrapper', claimRaw: 'Claim ETH',
+  approveNft: 'Approve NFT', wrap: 'Wrap withdrawal', approveReceipt: 'Approve receipt units', approvePermit: 'Approve sale access',
+  quote: 'Get quote', sell: 'Confirm in wallet', claim: 'Claim payout', claimRaw: 'Claim ETH',
   redeem: 'Redeem WETH', unwrap: 'Return NFT',
 }
-type Tx = { phase: string; message: string; hash?: Hash; action?: string }
+type Tx = { phase: string; message: string; hash?: Hash; action?: string; requestId?: string;
+  units?: string; sale?: { units: bigint; payment: bigint; retained: bigint | null }; payout?: bigint; gasNeeded?: bigint }
 const storageKey = (deployment: string, account: string) => 'tunas:tx:' + deployment + ':' + account.toLowerCase()
 function message(error: unknown) {
   const text = String((error as { shortMessage?: string; message?: string })?.shortMessage || (error as Error)?.message || error)
   if (/reject|denied|4001/i.test(text)) return 'The request was rejected in your wallet.'
   if (/insufficient funds/i.test(text)) return 'You need ETH for gas before the sale. The sale pays WETH once it confirms.'
   return text.length > 250 ? text.slice(0, 250) : text
+}
+function rejectedByWallet(error: unknown) {
+  const rejected = (cause: unknown) => (cause as { code?: number } | null)?.code === 4001
+  return rejected(error) || (error instanceof BaseError && Boolean(error.walk(rejected)))
 }
 function useTunasState() {
   const [deployment, setDeployment] = useState<Deployment | null>(null)
@@ -48,7 +54,7 @@ function useTunasState() {
       if (!mounted.current || version !== readVersion.current) return null
       if (deploymentIdRef.current && deploymentIdRef.current !== d.manifest.deploymentId) setDraftVersion(value => value + 1)
       deploymentIdRef.current = d.manifest.deploymentId
-      setDeployment(d)
+      setDeployment(previous => previous?.manifest.deploymentId === d.manifest.deploymentId ? previous : d)
       setSnapshot(data)
       return { d, data }
     } catch (reason) {
@@ -90,6 +96,7 @@ function useTunasState() {
     try {
       const wallet = injectedWallet()
       const accounts = await wallet.requestAddresses()
+      if (!sameAccount(accountRef.current, accounts[0])) setSnapshot(null)
       accountRef.current = accounts[0]
       setAccount(accounts[0]); setNetwork(await wallet.getChainId()); setDraftVersion(value => value + 1)
       await refresh()
@@ -123,6 +130,7 @@ function useTunasState() {
   async function track(d: Deployment, pending: PendingTransaction) {
     const key = storageKey(pending.deploymentId, pending.account)
     const located = await locateTransaction(d.client, pending)
+    if (!located) throw new Error('The transaction has not been found yet.')
     let replacement: ReplacementReason | null = located.reason
     let current = { ...pending, hash: located.hash }
     localStorage.setItem(key, JSON.stringify(current))
@@ -136,40 +144,62 @@ function useTunasState() {
         display({ phase: replacement, hash: current.hash, action: pending.action,
           message: replacement === 'repriced' ? 'The transaction was sped up. Waiting for the replacement hash.' : 'The transaction was replaced. Checking the result.' })
       } })
-    localStorage.removeItem(key)
     if (replacement === 'cancelled' || replacement === 'replaced') {
+      localStorage.removeItem(key)
       display({ phase: replacement, hash: receipt.transactionHash, action: pending.action,
         message: replacement === 'cancelled' ? 'The transaction was cancelled in your wallet.' : 'A different transaction replaced the original action.' })
       await refresh(); return
     }
     if (receipt.status !== 'success') {
+      localStorage.removeItem(key)
       display({ phase: 'reverted', hash: receipt.transactionHash, action: pending.action, message: 'The transaction reverted. Check the latest state before trying again.' })
       await refresh(); return
     }
+    const sold = pending.action === 'sell' ? salePayment(d, receipt.logs, pending.receipt, pending.account, pending.units) : null
+    const payout = pending.action === 'redeem' ? walletWethPayment(receipt.logs, d.manifest.contracts.weth, pending.receipt, pending.account) : null
+    if ((pending.action === 'sell' && !sold) || (pending.action === 'redeem' && payout === null))
+      throw new Error('The receipt does not verify the expected payout. Check your wallet activity.')
+    if (payout !== null) rememberPayout(d, pending.account, receipt.transactionHash)
+    localStorage.removeItem(key)
     display({ phase: 'refreshing', hash: receipt.transactionHash, action: pending.action, message: 'The transaction succeeded. Refreshing balances and status.' })
     const result = await refresh()
     const confirmedAction = pending.action === 'sell' ? 'Sale' : actionLabels[pending.action]
+    const request = result?.data.requests.find(item => item.requestId === pending.requestId)
     display({ phase: result ? 'complete' : 'confirmed', hash: receipt.transactionHash, action: pending.action,
+      requestId: pending.requestId, units: pending.units, payout: payout ?? undefined,
+      sale: sold ? { ...sold, retained: request?.balance ?? null } : undefined,
       message: result ? confirmedAction + ' confirmed. On-chain data updated.' : 'The transaction confirmed. Refresh to check the latest data.' })
   }
   useEffect(() => {
     if (!account || !deployment || busyRef.current) return
-    try {
-      const pending = JSON.parse(localStorage.getItem(storageKey(deployment.manifest.deploymentId, account)) || 'null') as PendingTransaction | null
-      if (pending && /^0x[\da-fA-F]{64}$/.test(pending.hash) && pending.deploymentId === deployment.manifest.deploymentId && sameAccount(account, pending.account) &&
-          deployment.manifest.receipts.some(item => item.receipt.toLowerCase() === pending.receipt.toLowerCase() && item.requestId === pending.requestId)) {
-        setTx({ phase: 'unknown_or_timeout', hash: pending.hash, action: pending.action, message: 'A saved transaction needs review before you submit another one.' })
-      }
-    } catch { /* Invalid local metadata never authorizes a transaction. */ }
+    const key = storageKey(deployment.manifest.deploymentId, account)
+    const checkPending = () => {
+      if (busyRef.current) return
+      try {
+        const pending = JSON.parse(localStorage.getItem(key) || 'null') as PendingTransaction | null
+        if (pending && (pending.hash ? /^0x[\da-fA-F]{64}$/.test(pending.hash) : Number.isSafeInteger(pending.nonce)) &&
+            pending.deploymentId === deployment.manifest.deploymentId && sameAccount(account, pending.account) &&
+            deployment.manifest.receipts.some(item => item.receipt.toLowerCase() === pending.receipt.toLowerCase() && item.requestId === pending.requestId)) {
+          setTx({ phase: 'unknown_or_timeout', hash: pending.hash, action: pending.action, requestId: pending.requestId, units: pending.units,
+            message: 'A saved transaction needs review before you submit another one.' })
+        } else if (!pending) {
+          setTx(current => current.phase === 'unknown_or_timeout' ? { phase: 'idle', message: '' } : current)
+        }
+      } catch { /* Invalid local metadata never authorizes a transaction. */ }
+    }
+    checkPending()
+    const sync = (event: StorageEvent) => { if (event.key === key) checkPending() }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
   }, [account, deployment])
 
   async function recover() {
     if (!deployment || !account || busyRef.current) return
     const value = localStorage.getItem(storageKey(deployment.manifest.deploymentId, account))
-    if (!value) { await refresh(); return }
+    if (!value) { setTx({ phase: 'idle', message: '' }); await refresh(); return }
     busyRef.current = true; setBusy(true)
     try { await track(deployment, JSON.parse(value)) }
-    catch { setTx(previous => ({ ...previous, phase: 'unknown_or_timeout', message: 'The transaction status is unknown. Check the hash before trying again.' })) }
+    catch { setTx(previous => ({ ...previous, phase: 'unknown_or_timeout', message: 'Check the Activity tab in your wallet before trying again.' })) }
     finally { busyRef.current = false; setBusy(false) }
   }
   async function getQuote(requestId: string, units: bigint) {
@@ -192,6 +222,7 @@ function useTunasState() {
     if (!account || busyRef.current || tx.phase === 'unknown_or_timeout') return
     const currentAccount = account
     let submitted: PendingTransaction | null = null
+    let intentKey: string | undefined
     busyRef.current = true; setBusy(true)
     setTx({ phase: 'validating', action, message: 'Checking deployment, state, and transaction simulation.' })
     try {
@@ -204,14 +235,20 @@ function useTunasState() {
       let freshQuote = acceptedQuote
       if (['approveNft', 'wrap', 'approveReceipt', 'approvePermit', 'sell'].includes(action)) {
         const issue = bidIssue(state)
+        if (issue && action === 'sell' && acceptedQuote) {
+          setTx({ phase: 'quote_expired', action, requestId, message: issue }); return
+        }
         if (issue) throw new Error(issue)
         salePreview(state, units)
         if (nextSaleStep(state, units, Boolean(acceptedQuote)) !== action) throw new Error('The next action changed. Review the current state.')
         if (action === 'sell') {
           const latest = await quoteSale(d, state, units, currentAccount)
           if (!acceptedQuote || latest.deploymentId !== acceptedQuote.deploymentId || latest.units !== acceptedQuote.units || latest.price !== acceptedQuote.price || latest.until !== acceptedQuote.until ||
-              latest.output !== acceptedQuote.output || latest.receipt.toLowerCase() !== acceptedQuote.receipt.toLowerCase())
-            throw new Error('The bid terms changed. Get and review a new quote before selling.')
+              latest.output !== acceptedQuote.output || latest.receipt.toLowerCase() !== acceptedQuote.receipt.toLowerCase()) {
+            if (!sameAccount(accountRef.current, currentAccount)) return
+            setTx({ phase: 'idle', message: '' })
+            return latest
+          }
           freshQuote = latest
         }
       }
@@ -223,32 +260,53 @@ function useTunasState() {
       await d.client.call({ ...call, account: currentAccount })
       const gas = await d.client.estimateGas({ ...call, account: currentAccount })
       const gasPrice = await d.client.getGasPrice()
-      if (data.walletEth === null || data.walletEth < gas * 120n / 100n * gasPrice) throw new Error('You need more ETH for gas.')
-      // Confirm recovery storage is available before opening the signing prompt.
+      const gasNeeded = gas * 120n / 100n * gasPrice
+      if (data.walletEth === null || data.walletEth < gasNeeded) {
+        setTx({ phase: 'insufficient_gas', action, requestId, gasNeeded, message: 'Add ETH on ' + deploymentProfile.walletLabel + ' to cover wallet fees.' })
+        return
+      }
       const key = storageKey(d.manifest.deploymentId, currentAccount)
-      localStorage.setItem(key + ':check', '1'); localStorage.removeItem(key + ':check')
       await walletGuard(currentAccount, d)
       const nonce = await d.client.getTransactionCount({ address: currentAccount, blockTag: 'pending' })
       const fromBlock = (await d.client.getBlockNumber({ cacheTime: 0 })).toString()
-      setTx({ phase: 'awaiting_wallet', action, message: 'Review and approve the transaction in your wallet.' })
+      if (localStorage.getItem(key)) {
+        setTx({ phase: 'unknown_or_timeout', action, requestId, message: 'A saved transaction needs review before you submit another one.' }); return
+      }
+      const intent = { deploymentId: d.manifest.deploymentId, account: currentAccount, receipt: state.receipt, requestId, action,
+        units: units.toString(), nonce, fromBlock, to: call.to, input: call.data }
+      localStorage.setItem(key, JSON.stringify(intent))
+      submitted = intent
+      intentKey = key
+      setTx({ phase: 'awaiting_wallet', action, requestId, message: 'Review and confirm the request in your wallet.' })
       const hash = await wallet.sendTransaction({ ...call, account: currentAccount, nonce, gas: gas * 120n / 100n })
-      submitted = { deploymentId: d.manifest.deploymentId, account: currentAccount, receipt: state.receipt, requestId, action, hash,
-        nonce, fromBlock, to: call.to, input: call.data }
-      localStorage.setItem(storageKey(submitted.deploymentId, currentAccount), JSON.stringify(submitted))
+      submitted = { ...intent, hash }
+      localStorage.setItem(key, JSON.stringify(submitted))
       const actual = await d.client.getTransaction({ hash }).catch(() => null)
       if (actual && actual.from.toLowerCase() === currentAccount.toLowerCase()) {
         submitted.nonce = actual.nonce
         localStorage.setItem(storageKey(submitted.deploymentId, currentAccount), JSON.stringify(submitted))
       }
-      setTx({ phase: 'submitted', hash, action, message: 'Transaction submitted. Waiting for confirmation.' })
+      setTx({ phase: 'submitted', hash, action, requestId, units: units.toString(), message: 'Transaction submitted. Waiting for confirmation.' })
       await track(d, submitted)
     } catch (reason) {
-      if (sameAccount(accountRef.current, currentAccount)) setTx({ phase: submitted ? 'unknown_or_timeout' : /rejected/.test(message(reason)) ? 'wallet_rejected' : 'simulation_failed',
-        action, hash: submitted?.hash, message: submitted ? 'The transaction status is unknown. Check the hash before trying again.' : message(reason) })
+      const rejected = !submitted?.hash && rejectedByWallet(reason)
+      if (rejected && intentKey) { localStorage.removeItem(intentKey); submitted = null }
+      const hasGasError = !submitted && /insufficient funds/i.test(String((reason as Error)?.message))
+      if (sameAccount(accountRef.current, currentAccount)) setTx({ phase: submitted ? 'unknown_or_timeout' : rejected ? 'wallet_rejected' : hasGasError ? 'insufficient_gas' : 'simulation_failed',
+        action, requestId, units: units.toString(), hash: submitted?.hash,
+        message: submitted ? 'Check the Activity tab in your wallet before trying again.' : hasGasError
+          ? 'Add ETH on ' + deploymentProfile.walletLabel + ' to cover wallet fees.' : message(reason) })
       if (!submitted) await refresh()
     } finally { busyRef.current = false; setBusy(false) }
   }
-  return { deployment, snapshot, account, network, profile: deploymentProfile, loading, error, walletError, connecting, tx, busy, draftVersion,
+  const recheckGas = async () => {
+    const result = await refresh()
+    const balance = result?.data.walletEth
+    if (balance == null) return
+    setTx(current => current.phase === 'insufficient_gas' && balance >= (current.gasNeeded ?? 1n)
+      ? { phase: 'idle', message: '' } : current)
+  }
+  return { deployment, snapshot, account, network, profile: deploymentProfile, loading, error, walletError, connecting, tx, busy, draftVersion, recheckGas,
     refresh, connect, switchNetwork, disconnect, execute, getQuote, recover }
 }
 const TunasContext = createContext<ReturnType<typeof useTunasState> | null>(null)

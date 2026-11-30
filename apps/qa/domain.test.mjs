@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseAmount, salePreview, rights, bidIssue, nextSaleStep, validateManifest } from '../src/lib/tunas/domain.ts'
+import { parseAmount, bidEstimate, salePreview, rights, bidIssue, nextSaleStep, validateManifest } from '../src/lib/tunas/domain.ts'
 const U = 10n ** 18n
 const offer = { price: 995n*U/1000n, remaining: 20n*U, cash: 199n*U/10n, until: 101n,
   now: 100n, finalized: false, claimed: false, closed: false, settled: false, wrapped: false,
@@ -16,6 +16,12 @@ test('sell preview floors output, enforces capacity and wallet balance',()=>{
   assert.throws(()=>salePreview(offer,21n*U),/bid capacity/)
   assert.throws(()=>salePreview({...offer,wrapped:true,balance:5n*U},10n*U),/receipt balance/)
   assert.throws(()=>salePreview(offer,0n),/receipt amount/i)
+})
+test('a visitor can estimate a funded bid before connecting without bypassing ownership checks', () => {
+  const publicBid = { ...offer, wrapped: true, owner: false, balance: 0n }
+  assert.equal(bidEstimate(publicBid, 10n * U), 995n * U / 100n)
+  assert.throws(() => salePreview(publicBid, 10n * U), /receipt balance/)
+  assert.throws(() => bidEstimate({ ...publicBid, now: publicBid.until }, U), /expired/)
 })
 test('terminal and exactly expired source never has executable bid',()=>{
   assert.equal(bidIssue(offer),null)

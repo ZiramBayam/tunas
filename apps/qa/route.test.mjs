@@ -18,3 +18,21 @@ test('Router uses V4_SWAP, explicit single pool, settle/take amounts and until-1
   assert.equal(poolKey(weth,receipt,hook).currency0,receipt)
   assert.throws(()=>saleCalldata(receipt,weth,hook,2n**128n,9n,100n))
 })
+
+test('a payout counts only WETH sent by the expected contract to the connected wallet', async () => {
+  const { walletWethPayment } = await import('../src/lib/tunas/payout.ts')
+  const { encodeEventTopics, encodeAbiParameters, parseAbi } = await import('viem')
+  const weth = '0x' + '11'.repeat(20)
+  const wrapper = '0x' + '22'.repeat(20)
+  const seller = '0x' + '33'.repeat(20)
+  const visitor = '0x' + '44'.repeat(20)
+  const abi = parseAbi(['event Transfer(address indexed from, address indexed to, uint256 value)'])
+  const transfer = (address, from, to, value) => ({
+    address, topics: encodeEventTopics({ abi, eventName: 'Transfer', args: { from, to } }),
+    data: encodeAbiParameters([{ type: 'uint256' }], [value]),
+  })
+  const logs = [transfer(weth, wrapper, seller, 950000000000000n), transfer(weth, visitor, seller, 7n),
+    transfer(visitor, wrapper, seller, 8n)]
+  assert.equal(walletWethPayment(logs, weth, wrapper, seller), 950000000000000n)
+  assert.equal(walletWethPayment(logs, weth, wrapper, visitor), null)
+})

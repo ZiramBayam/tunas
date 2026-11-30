@@ -7,9 +7,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <TunasProvider>
       <div className="tunas-app">
+        <a className="tunas-skip" href="#tunas-main">Skip to content</a>
         <AppHeader />
         <CommandPalette />
-        <main>{children}</main>
+        <main id="tunas-main" tabIndex={-1}>{children}</main>
       </div>
     </TunasProvider>
   )
