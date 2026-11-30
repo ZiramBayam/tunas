@@ -16,6 +16,7 @@ export const actionLabels = {
 type Tx = { phase: string; message: string; hash?: Hash; action?: string; requestId?: string;
   units?: string; sale?: { units: bigint; payment: bigint; retained: bigint | null }; payout?: bigint; gasNeeded?: bigint }
 const storageKey = (deployment: string, account: string) => 'tunas:tx:' + deployment + ':' + account.toLowerCase()
+const walletDisconnectKey = 'tunas:wallet-disconnected'
 function message(error: unknown) {
   const text = String((error as { shortMessage?: string; message?: string })?.shortMessage || (error as Error)?.message || error)
   if (/reject|denied|4001/i.test(text)) return 'The request was rejected in your wallet.'
@@ -39,6 +40,7 @@ function useTunasState() {
   const [busy, setBusy] = useState(false)
   const [draftVersion, setDraftVersion] = useState(0)
   const accountRef = useRef<Address | undefined>(undefined)
+  const disconnected = useRef(false)
   const readVersion = useRef(0)
   const busyRef = useRef(false)
   const mounted = useRef(true)
@@ -75,7 +77,10 @@ function useTunasState() {
   useEffect(() => {
     const provider = window.ethereum
     if (!provider) return
+    try { disconnected.current = localStorage.getItem(walletDisconnectKey) === 'true' }
+    catch { /* Keep the in-memory preference if storage is unavailable. */ }
     const reset = (addresses: readonly string[]) => {
+      if (disconnected.current) return
       accountRef.current = addresses[0] as Address | undefined
       setAccount(accountRef.current); setSnapshot(null); setDraftVersion(value => value + 1)
       setTx({ phase: 'idle', message: '' }); setWalletError(''); void refresh()
@@ -86,8 +91,13 @@ function useTunasState() {
     }
     provider.on('accountsChanged', reset)
     provider.on('chainChanged', networkChanged)
-    Promise.all([provider.request({ method: 'eth_accounts' }), provider.request({ method: 'eth_chainId' })])
-      .then(([addresses, id]) => { if (mounted.current) { setNetwork(Number(id)); reset(addresses) } }).catch(() => {})
+    if (!disconnected.current) {
+      Promise.all([provider.request({ method: 'eth_accounts' }), provider.request({ method: 'eth_chainId' })])
+        .then(([addresses, id]) => {
+          if (!mounted.current || disconnected.current) return
+          setNetwork(Number(id)); reset(addresses)
+        }).catch(() => {})
+    }
     return () => { provider.removeListener('accountsChanged', reset); provider.removeListener('chainChanged', networkChanged) }
   }, [refresh])
 
@@ -96,9 +106,14 @@ function useTunasState() {
     try {
       const wallet = injectedWallet()
       const accounts = await wallet.requestAddresses()
+      if (!accounts[0]) throw new Error('Select an account in your wallet to connect.')
+      const chainId = await wallet.getChainId()
+      disconnected.current = false
+      try { localStorage.removeItem(walletDisconnectKey) }
+      catch { /* The wallet can still connect without storage. */ }
       if (!sameAccount(accountRef.current, accounts[0])) setSnapshot(null)
       accountRef.current = accounts[0]
-      setAccount(accounts[0]); setNetwork(await wallet.getChainId()); setDraftVersion(value => value + 1)
+      setAccount(accounts[0]); setNetwork(chainId); setDraftVersion(value => value + 1)
       await refresh()
     } catch (reason) { setWalletError(message(reason)) } finally { setConnecting(false) }
   }
@@ -114,9 +129,21 @@ function useTunasState() {
       setNetwork(await wallet.getChainId()); setDraftVersion(value => value + 1); await refresh()
     } catch (reason) { setWalletError(message(reason)) }
   }
-  function disconnect() {
+  async function disconnect() {
+    if (connecting || busyRef.current) return
+    disconnected.current = true
+    try { localStorage.setItem(walletDisconnectKey, 'true') }
+    catch { /* The wallet can still revoke the site permission. */ }
+    setConnecting(true); setWalletError('')
     accountRef.current = undefined; setAccount(undefined); setNetwork(undefined); setSnapshot(null)
     setDraftVersion(value => value + 1); setTx({ phase: 'idle', message: '' }); void refresh()
+    try {
+      await window.ethereum?.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] })
+    } catch {
+      setWalletError('Remove Tunas in your wallet’s connected sites to revoke access.')
+    } finally {
+      setConnecting(false)
+    }
   }
   async function walletGuard(expected: Address, d: Deployment) {
     const wallet = injectedWallet(d)

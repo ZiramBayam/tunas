@@ -54,7 +54,7 @@ export function WalletButton() {
     <Button className="tunas-wallet-button min-h-10" variant="outline" size="sm" disabled={t.connecting || t.busy} onClick={() => t.account && t.network !== t.profile.chainId ? t.switchNetwork() : t.connect()}>
       {t.connecting ? 'Connecting…' : t.account ? t.network !== t.profile.chainId ? 'Switch to ' + t.profile.switchLabel : t.account.slice(0, 6) + '…' + t.account.slice(-4) : 'Connect wallet'}
     </Button>
-    {t.account && <Button variant="ghost" size="icon" aria-label="Disconnect wallet" title="Disconnect wallet" onClick={t.disconnect} disabled={t.busy}><LogOutIcon className="size-4" /></Button>}
+    {t.account && <Button variant="ghost" size="icon" aria-label="Disconnect wallet" title="Disconnect wallet" onClick={t.disconnect} disabled={t.busy || t.connecting}><LogOutIcon className="size-4" /></Button>}
   </div>
 }
 export function EnvironmentStatus() {
