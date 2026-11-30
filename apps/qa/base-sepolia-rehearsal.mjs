@@ -73,7 +73,9 @@ try {
   })
   const hashes = []
   let walletResponse
+  let walletGate
   await context.exposeBinding('rehearsalRpc', async (_source, method, params) => {
+    if (method === 'eth_sendTransaction' && walletGate) await walletGate
     if (method === 'eth_sendTransaction' && walletResponse === 'decline') {
       walletResponse = undefined
       return { errorCode: 4001, message: 'User rejected the request.' }
@@ -184,7 +186,23 @@ try {
   await request('anvil_setBalance', [seller, '0x' + fundedBalance.toString(16)])
   await page.getByRole('button', { name: 'Check ETH balance' }).click()
   walletResponse = 'decline'
+  let releaseWallet
+  walletGate = new Promise(resolve => { releaseWallet = resolve })
   await firstAction.click()
+  const progress = page.getByRole('dialog', { name: 'Confirm in your wallet', exact: true })
+  await progress.waitFor()
+  await page.setViewportSize({ width: 320, height: 660 })
+  const popup = await progress.boundingBox()
+  assert.ok(popup.x >= 0 && popup.x + popup.width <= 320 && popup.y + popup.height <= 660)
+  assert.equal(await saleAction.getByTestId('tx-message').count(), 0)
+  await progress.getByRole('button', { name: 'Keep browsing' }).click()
+  await progress.waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: 'View transaction progress' }).click()
+  await progress.waitFor()
+  await page.screenshot({ path: resolve(output, 'transaction-progress.png'), fullPage: true })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  releaseWallet()
+  walletGate = undefined
   await page.getByRole('heading', { name: 'Wallet request declined' }).waitFor()
   assert.equal(hashes.length, 0)
   assert.equal(await amount.inputValue(), '0.0004')
@@ -267,6 +285,11 @@ try {
   for (const [route, title] of [['/app', 'Sell withdrawal rights.'], ['/app/claims', 'Claims'], ['/app/reserve', 'Reserve']]) {
     await page.goto(appUrl + route)
     await page.getByRole('heading', { name: title, exact: true }).waitFor()
+    if (route !== '/app') {
+      const titleBox = await page.getByRole('heading', { name: title, exact: true }).boundingBox()
+      const refreshBox = await page.getByRole('button', { name: 'Refresh data', exact: true }).boundingBox()
+      assert.ok(refreshBox.x > titleBox.x && Math.abs(titleBox.y + titleBox.height / 2 - refreshBox.y - refreshBox.height / 2) < 2)
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarWidth), 'none')
     await page.getByLabel('Wallet options').click()

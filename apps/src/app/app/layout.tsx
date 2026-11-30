@@ -1,6 +1,6 @@
 import { CommandPalette } from "@/components/command-palette"
 import { TunasProvider } from "@/components/tunas/provider"
-import { AppHeader } from "@/components/tunas/shared"
+import { AppHeader, TransactionProgress } from "@/components/tunas/shared"
 import "@/components/tunas/transaction-ui.css"
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -11,6 +11,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <AppHeader />
         <CommandPalette />
         <main id="tunas-main" tabIndex={-1}>{children}</main>
+        <TransactionProgress />
       </div>
     </TunasProvider>
   )

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { actionLabels, useTunas } from './provider'
-import { DisplayAmount, EnvironmentStatus, TransactionHash, TransactionStatus, fmt, percent } from './shared'
+import { DisplayAmount, EnvironmentStatus, PageIntro, TransactionHash, TransactionStatus, fmt, percent } from './shared'
 import { canClaimRaw, rights } from '@/lib/tunas/domain'
 import { estimateClaim, type RequestState } from '@/lib/tunas/client'
 import { payoutHistory } from '@/lib/tunas/payout'
@@ -90,7 +90,7 @@ export function Claims() {
   const hasActive = requests.some(request => claimStage(request))
 
   return <div className="tunas-frame tunas-page tunas-claims-page">
-    <h1 className="tunas-page-title">Claims</h1>
+    <PageIntro title="Claims" />
     <EnvironmentStatus />
     {!account && <section className="tunas-panel tunas-sale-card">
       <h2 className="tunas-section-title">See your rights and payouts</h2>

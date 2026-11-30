@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { ChevronDownIcon } from 'lucide-react'
 import Link from 'next/link'
 import { actionLabels, useTunas } from './provider'
-import { DisplayAmount, EnvironmentStatus, Terms, TransactionStatus, fmt, percent, sourceLabel } from './shared'
+import { DisplayAmount, EnvironmentStatus, Terms, TransactionStatus, fmt, percent, sourceLabel, transactionProgressTitle } from './shared'
 import { bidEstimate, bidIssue, nextSaleStep, parseAmount, rights, salePreview } from '@/lib/tunas/domain'
 import type { Quote, RequestState } from '@/lib/tunas/client'
 
@@ -20,7 +20,6 @@ const saleActionHelp = {
   sell: 'Review the quote before confirming in your wallet.',
 }
 const statusHeadings: Record<string, string> = {
-  awaiting_wallet: 'Confirm in your wallet', submitted: 'Waiting for confirmation',
   unknown_or_timeout: 'Checking sale status', wallet_rejected: 'Wallet request declined',
   insufficient_gas: 'More ETH needed', quote_expired: 'Quote expired',
   reverted: 'Transaction failed', replaced: 'Transaction replaced', cancelled: 'Transaction cancelled',
@@ -104,6 +103,7 @@ export function CashOut() {
   const wrongNetwork = Boolean(t.account && t.network !== t.profile.chainId)
   const phase = !t.tx.requestId || t.tx.requestId === requestId ? t.tx.phase : 'idle'
   const unresolved = t.tx.phase === 'unknown_or_timeout'
+  const showsProgress = Boolean(transactionProgressTitle(t.tx.phase, t.busy))
   const blocked = t.busy || t.loading || !t.snapshot || wrongNetwork || unresolved
   const noDemoRights = t.profile.explorer && t.account && t.snapshot && !wrongNetwork && !unresolved && !t.busy && !confirmed &&
     !t.snapshot.requests.some(item => !item.finalized && !item.claimed && ownedUnits(item) > 0n)
@@ -164,7 +164,7 @@ export function CashOut() {
 
   return <div className="tunas-frame tunas-page tunas-sell-page">
     <h1 className="tunas-page-title">Sell withdrawal rights.</h1>
-    <EnvironmentStatus showRefresh={false} />
+    <EnvironmentStatus />
     {confirmed ? <section className="tunas-paper-ticket tunas-sale-card" aria-labelledby="sale-receipt-title">
       <h2 id="sale-receipt-title" className="tunas-section-title">Sale complete</h2>
       <div>
@@ -224,10 +224,10 @@ export function CashOut() {
           {!unresolved && <Button ref={reviewAction} className="tunas-first-action"
             disabled={t.account ? (wrongNetwork ? t.busy : blocked || !step) : t.connecting || !input || Boolean(inputError) || Boolean(issue)}
             onClick={act}>{actionLabel}</Button>}
-          {t.account && !wrongNetwork && step && !unresolved && !statusHeadings[phase] && <p className="text-sm text-muted-foreground" aria-live="polite">
+          {t.account && !wrongNetwork && step && !unresolved && !showsProgress && !statusHeadings[phase] && <p className="text-sm text-muted-foreground" aria-live="polite">
             {walletSteps === 1 ? 'One wallet confirmation left.' : walletSteps + ' wallet confirmations left.'} {saleActionHelp[step]}
           </p>}
-          {t.tx.message && phase !== 'idle' && <div className="tunas-sale-status">
+          {!showsProgress && t.tx.message && phase !== 'idle' && <div className="tunas-sale-status">
             {statusHeadings[phase] && <h2 className="font-semibold">{statusHeadings[phase]}</h2>}
             <TransactionStatus compact />
           </div>}

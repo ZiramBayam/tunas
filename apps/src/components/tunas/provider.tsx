@@ -224,7 +224,7 @@ function useTunasState() {
     let submitted: PendingTransaction | null = null
     let intentKey: string | undefined
     busyRef.current = true; setBusy(true)
-    setTx({ phase: 'validating', action, message: 'Checking deployment, state, and transaction simulation.' })
+    setTx({ phase: 'validating', action, message: 'Checking this transaction before asking for wallet confirmation.' })
     try {
       const result = await refresh()
       if (!result) throw new Error('Could not verify deployment data.')

@@ -2,7 +2,9 @@
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ChevronDownIcon, RefreshCwIcon, LogOutIcon } from 'lucide-react'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ChevronDownIcon, LoaderCircleIcon, RefreshCwIcon, LogOutIcon } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -55,13 +57,10 @@ export function WalletButton() {
     {t.account && <Button variant="ghost" size="icon" aria-label="Disconnect wallet" title="Disconnect wallet" onClick={t.disconnect} disabled={t.busy}><LogOutIcon className="size-4" /></Button>}
   </div>
 }
-export function EnvironmentStatus({ showRefresh = true }: { showRefresh?: boolean }) {
+export function EnvironmentStatus() {
   const t = useTunas()
   return <section className="tunas-environment" aria-label="Wallet and deployment">
-    {showRefresh && <div className="tunas-status-line">
-      <Button size="sm" variant="ghost" className="px-2" onClick={() => t.refresh()} disabled={t.loading || t.busy}><RefreshCwIcon className={'size-4 ' + (t.loading ? 'animate-spin' : '')} />Refresh data</Button>
-    </div>}
-    <div aria-live="polite" className="space-y-4 [&:not(:empty)]:mt-4">
+    <div aria-live="polite" className="space-y-4">
       {t.loading && !t.snapshot && <p className="rounded-lg border bg-muted/40 p-4 text-sm">Checking deployment, requests, and bids…</p>}
       {t.error && <div className="tunas-panel p-5" role="alert">
         <p className="text-lg font-semibold">Unable to load withdrawals</p>
@@ -73,16 +72,68 @@ export function EnvironmentStatus({ showRefresh = true }: { showRefresh?: boolea
   </section>
 }
 
-export function PageIntro({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="tunas-page-intro"><h1 className="tunas-page-title">{title}</h1><p>{children}</p></div>
+export function PageIntro({ title, children }: { title: string; children?: React.ReactNode }) {
+  const t = useTunas()
+  return <div className="tunas-page-intro">
+    <div className="tunas-page-heading">
+      <h1 className="tunas-page-title">{title}</h1>
+      <Button size="sm" variant="ghost" className="tunas-refresh" onClick={() => t.refresh()} disabled={t.loading || t.busy}>
+        <RefreshCwIcon aria-hidden className={'size-4 ' + (t.loading ? 'motion-safe:animate-spin' : '')} />Refresh data
+      </Button>
+    </div>
+    {children && <p>{children}</p>}
+  </div>
 }
 
 export function DisplayAmount({ value, unit, testId }: { value: string; unit: string; testId?: string }) {
   return <div className="tunas-amount-display"><span data-testid={testId}>{value}</span>{' '}<span>{unit}</span></div>
 }
+
+const progressTitles: Record<string, string> = {
+  validating: 'Preparing transaction',
+  awaiting_wallet: 'Confirm in your wallet',
+  submitted: 'Waiting for confirmation',
+  repriced: 'Waiting for confirmation',
+  refreshing: 'Updating balances',
+  unknown_or_timeout: 'Checking transaction status',
+}
+export function transactionProgressTitle(phase: string, busy: boolean) {
+  return busy ? progressTitles[phase] : undefined
+}
+
+export function TransactionProgress() {
+  const t = useTunas()
+  const title = transactionProgressTitle(t.tx.phase, t.busy)
+  return title ? <ProgressDialog title={title} /> : null
+}
+
+function ProgressDialog({ title }: { title: string }) {
+  const t = useTunas()
+  const [open, setOpen] = useState(true)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const restore = useRef<HTMLButtonElement>(null)
+  const message = t.tx.phase === 'unknown_or_timeout' ? 'Looking for the transaction on-chain.' : t.tx.message
+  return <>
+    {!open && <Button ref={restore} className="tunas-progress-reopen" onClick={() => setOpen(true)}>
+      <LoaderCircleIcon aria-hidden className="size-4 motion-safe:animate-spin" />View transaction progress
+    </Button>}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="tunas-progress-dialog" initialFocus={heading} finalFocus={() => restore.current ?? true}>
+        <DialogHeader>
+          <div className="tunas-progress-icon"><LoaderCircleIcon aria-hidden className="size-5 motion-safe:animate-spin" /></div>
+          <DialogTitle ref={heading} tabIndex={-1} className="text-xl font-semibold">{title}</DialogTitle>
+          <DialogDescription aria-live="polite" data-testid="tx-message">{message}</DialogDescription>
+        </DialogHeader>
+        {t.tx.hash && <p className="break-all text-sm" data-testid="tx-hash"><TransactionHash hash={t.tx.hash} explorer={t.profile.explorer} label="View transaction" /></p>}
+        <DialogClose render={<Button variant="outline" />}>Keep browsing</DialogClose>
+      </DialogContent>
+    </Dialog>
+  </>
+}
+
 export function TransactionStatus({ compact = false }: { compact?: boolean }) {
   const t = useTunas()
-  if (!t.tx.message) return null
+  if (!t.tx.message || transactionProgressTitle(t.tx.phase, t.busy)) return null
   const content = <>
     <p className="text-sm" data-testid="tx-message">{t.tx.message}</p>
     {t.tx.hash && <p className="break-all text-sm" data-testid="tx-hash"><TransactionHash hash={t.tx.hash} explorer={t.profile.explorer} label={compact ? 'View transaction' : undefined} /></p>}

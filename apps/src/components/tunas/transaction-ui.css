@@ -1,5 +1,6 @@
 .tunas-app,
-.tunas-review-dialog {
+.tunas-review-dialog,
+.tunas-progress-dialog {
   --tunas-canvas: #ecece0;
   --tunas-paper: #f8f6ed;
   --tunas-ticket: #f5eedb;
@@ -24,7 +25,7 @@
   color-scheme: light;
 }
 
-.dark :is(.tunas-app, .tunas-review-dialog) {
+.dark :is(.tunas-app, .tunas-review-dialog, .tunas-progress-dialog) {
   --tunas-canvas: #14261e;
   --tunas-paper: #1e3126;
   --tunas-ticket: #2e3d2f;
@@ -111,9 +112,10 @@ html:has(.tunas-app),
 }
 
 .tunas-page-intro p { margin-top: 14px; max-width: 63ch; color: var(--tunas-muted); font-size: clamp(16px, 1.39vw, 20px); line-height: 1.45; }
+.tunas-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tunas-page-heading .tunas-refresh { min-height: 44px; height: auto; padding-inline: 8px; color: var(--tunas-muted); }
 .tunas-environment { margin-top: -12px; }
-.tunas-environment:not(:has(p, .tunas-status-line)) { display: none; }
-.tunas-status-line { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--tunas-muted); font-size: 13px; }
+.tunas-environment:not(:has(p)) { display: none; }
 .tunas-network { display: inline-flex; align-items: center; gap: 8px; }
 .tunas-network::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #588064; }
 .tunas-panel { border: 1px solid var(--tunas-line); border-radius: 16px; background: var(--tunas-paper); }
@@ -154,6 +156,10 @@ html:has(.tunas-app),
 .tunas-sale-status { display: grid; gap: 6px; }
 .tunas-inline-status { display: grid; gap: 6px; overflow-wrap: anywhere; }
 .tunas-inline-status > button { justify-self: start; }
+.tunas-progress-dialog[data-slot=dialog-content] { max-width: min(410px, calc(100% - 32px)); padding: 22px; border: 1px solid var(--tunas-line); background: var(--tunas-paper); }
+.tunas-progress-dialog [data-slot=dialog-title] { padding-right: 30px; line-height: 1.2; }
+.tunas-progress-icon { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 4px; border-radius: 50%; background: var(--tunas-fern); }
+.tunas-progress-reopen { position: fixed; z-index: 40; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
 .tunas-first-action { width: 100%; min-height: 46px; justify-content: center; border-radius: 8px; background: var(--tunas-lime); color: #0c281d; padding-inline: 12px; white-space: normal; }
 .tunas-first-action:hover { background: #d3e592; color: #0c281d; }
 .tunas-action-link { display: flex; align-items: center; text-align: center; font-weight: 700; }
