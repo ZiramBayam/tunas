@@ -26,7 +26,9 @@ try {
   for (const [route, title] of [['app', 'Sell withdrawal rights.'], ['app/claims', 'Claims'], ['app/reserve', 'Reserve']]) {
     await page.goto('http://127.0.0.1:5173/' + route)
     await page.getByRole('heading', { name: title, exact: true }).waitFor()
-    await page.getByText(route === 'app/reserve' ? '100 WETH' : '100 units', { exact: true }).first().waitFor()
+    if (route === 'app') await page.getByText('100 units in this request', { exact: false }).waitFor()
+    if (route === 'app/claims') await page.getByText('In the queue', { exact: true }).waitFor()
+    if (route === 'app/reserve') await page.getByText('100 WETH', { exact: true }).first().waitFor()
     if (route === 'app') await page.getByLabel('Receipt units to sell', { exact: true }).fill('10')
     const appErrors = await page.locator('[role="alert"].text-destructive').allTextContents()
     assert.deepEqual(appErrors, [])
@@ -37,7 +39,7 @@ try {
   for (const width of [390, 360]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('http://127.0.0.1:5173/app')
-    await page.getByText('100 units', { exact: true }).first().waitFor()
+    await page.getByText('100 units in this request', { exact: false }).first().waitFor()
     await page.getByLabel('Receipt units to sell', { exact: true }).fill('10')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.waitForTimeout(250)

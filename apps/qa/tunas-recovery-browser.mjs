@@ -26,7 +26,7 @@ try{
   page=await context.newPage();page.setDefaultTimeout(90000)
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto('http://127.0.0.1:5173/app')
-  await page.getByText('100 units',{exact:true}).first().waitFor()
+  await page.getByText('100 units in this request',{exact:false}).first().waitFor()
   for(const kind of ['cancelled','repriced']){
     await page.getByLabel('Receipt units to sell',{exact:true}).fill('10')
     await rpc('evm_setAutomine',[false])
@@ -53,7 +53,7 @@ try{
     page=await context.newPage();page.setDefaultTimeout(90000);page.on('pageerror',e=>errors.push(e.message))
     await page.goto('http://127.0.0.1:5173/app')
     await page.getByTestId('tx-message').filter({hasText:/A saved transaction/}).waitFor()
-    await page.getByRole('button',{name:'Check saved transaction',exact:true}).click()
+    await page.getByRole('button',{name:'Check transaction status',exact:true}).click()
     await page.getByTestId('tx-message').filter({hasText:kind==='cancelled'?/The transaction was cancelled in your wallet/:/Approve NFT confirmed/}).waitFor()
     receipts.push(await rpc('eth_getTransactionReceipt',[replacement]))
     results.push(`Dropped original + mined ${kind} + reload resolves correct replacement receipt PASS`)
