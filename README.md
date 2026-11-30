@@ -1,16 +1,40 @@
 # Tunas
 
-Tunas lets holders of a Lido withdrawal request sell part of their pending withdrawal rights for WETH. The holder keeps the unsold share and can redeem it after the request is finalized. A funded reserve bid provides the WETH for the sale through a Uniswap v4 hook.
+Tunas lets holders of a Lido withdrawal request sell part of their pending withdrawal rights for WETH. The holder keeps the unsold share and can redeem it after the request is finalized.
+
+**[Explore the live demo](https://zirambayam.github.io/tunas/app/demo/)** · No wallet required
 
 ## Base Sepolia demo
 
-The deployment uses Base Sepolia (chain ID `84532`), testnet WETH, and a mock Lido withdrawal queue. The [read-only walkthrough](https://zirambayam.github.io/tunas/app/demo/) explains the flow and shows the recorded transactions without a wallet. If your wallet flags the site, leave it disconnected.
+The deployment uses Base Sepolia (chain ID `84532`), testnet WETH, and a mock Lido withdrawal queue. The interactive walkthrough follows one request from a funded bid through sale, claim, and redemption. If your wallet flags the site, leave it disconnected.
 
 1. **Sell rights** — Select the pending request, enter the portion to sell, and review the quote before accepting the reserve bid. The [demo sale](https://sepolia.basescan.org/tx/0x2ac89ea895a3e860126e6d013379c6cdce8e248cb8082741a2e741a6fc5cda35) paid 0.000398 WETH and left the seller with 80% of the original rights.
 2. **Claims** — Claim a finalized withdrawal into its receipt contract, then redeem the receipt units for WETH. The [demo redemption](https://sepolia.basescan.org/tx/0x37af03d092d7a13b17f54eb5457d47a14627d43bfd0136e16825b5e976cb20e5) paid 0.00095 WETH.
 3. **Reserve** — Check the funded bids, remaining bid capacity, and reserve inventory.
 
-The recorded finalized request has already been redeemed. Use a fresh local deployment to replay both transactions.
+On Base Sepolia, request #1 is the recorded sale and request #2 is the recorded redemption. You can replay settlement of request #1 on an Anvil fork from the sale block. The replay verifies the public swap, then locally finalizes the mock request and accounts for the payout to both the seller and the reserve.
+
+## Why Uniswap v4
+
+A curator chooses the withdrawal request, purchase price, capacity, and expiry. The reserve locks WETH for that bid before the seller deposits their withdrawal NFT. Universal Router settles the sale through PoolManager. The hook enforces the committed bid and adjusts both capacity and cash on fill. See [TunasHook.sol](contracts/src/TunasHook.sol).
+
+## Reproduce the same-request settlement
+
+Start an isolated Anvil fork in one terminal.
+
+```sh
+anvil --host 127.0.0.1 --port 8545 --chain-id 84532 --silent \
+  --fork-url https://sepolia.base.org --fork-block-number 65427182
+```
+
+From the repository root, install the frontend dependencies and run the replay. It restores the local fork snapshot after the run.
+
+```sh
+pnpm --dir apps install --frozen-lockfile
+node apps/qa/base-sepolia-retained-replay.mjs http://127.0.0.1:8545
+```
+
+Expected result for a modeled payout of 0.0019 WETH: the seller redeems 0.00152 WETH for the 80% they kept, the reserve recovers 0.00038 WETH, and the receipt's payout balance and supply both reach zero.
 
 ## Run locally
 

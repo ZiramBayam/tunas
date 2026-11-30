@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTunas } from './provider'
 import { formatAmount } from '@/lib/tunas/domain'
+import { deploymentProfile } from '@/lib/tunas/client'
 import type { RequestState } from '@/lib/tunas/client'
 
 export const fmt = formatAmount
@@ -25,27 +26,31 @@ const appNavigation = [
 ]
 
 export function AppHeader() {
-  const pathname = usePathname()
-  const t = useTunas()
+  const pathname = usePathname().replace(/\/$/, '')
   return <header className="tunas-header">
     <div className="tunas-frame tunas-nav">
       <div className="tunas-nav-brand">
         <Link href="/" aria-label="Tunas home" className="tunas-wordmark">TUNAS</Link>
-        <span className="tunas-network">{t.profile.label}</span>
+        <span className="tunas-network">{pathname === '/app/demo' ? 'Walkthrough' : deploymentProfile.label}</span>
       </div>
       <nav aria-label="App navigation">
         {appNavigation.map(([href, name]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
           className="tunas-nav-link">{name}</Link>)}
       </nav>
-      {pathname !== '/app/demo' && <div className="tunas-nav-wallet">
-        <div className="tunas-desktop-wallet"><ThemeToggle /><WalletButton /></div>
-        <details className="tunas-wallet-menu">
-          <summary aria-label="Wallet options">{t.account ? t.account.slice(0, 6) + '…' + t.account.slice(-4) : 'Wallet'}<ChevronDownIcon aria-hidden className="size-3" /></summary>
-          <div className="tunas-panel"><WalletButton /><div className="flex items-center gap-1 text-sm"><ThemeToggle />Appearance</div></div>
-        </details>
-      </div>}
+      {pathname !== '/app/demo' && <WalletMenu />}
     </div>
   </header>
+}
+
+function WalletMenu() {
+  const { account } = useTunas()
+  return <div className="tunas-nav-wallet">
+    <div className="tunas-desktop-wallet"><ThemeToggle /><WalletButton /></div>
+    <details className="tunas-wallet-menu">
+      <summary aria-label="Wallet options">{account ? account.slice(0, 6) + '…' + account.slice(-4) : 'Wallet'}<ChevronDownIcon aria-hidden className="size-3" /></summary>
+      <div className="tunas-panel"><WalletButton /><div className="flex items-center gap-1 text-sm"><ThemeToggle />Appearance</div></div>
+    </details>
+  </div>
 }
 
 export function WalletButton() {

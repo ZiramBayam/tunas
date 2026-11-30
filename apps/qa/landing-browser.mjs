@@ -81,9 +81,9 @@ try {
 
     if (width === 390) {
       await review.click()
-      await dialog.getByRole('link', { name: /Open app/ }).click()
-      await page.waitForURL(base + '/app')
-      await page.getByRole('heading', { name: 'Sell withdrawal rights.', exact: true }).waitFor()
+      await dialog.getByRole('link', { name: /Follow the withdrawal/ }).click()
+      await page.waitForURL(base + '/app/demo')
+      await page.getByRole('heading', { name: 'Follow a withdrawal', exact: true }).waitFor()
     }
     await page.close()
     console.log(`PASS ${width}px: receipt alignment, live split, review and reduced motion`)

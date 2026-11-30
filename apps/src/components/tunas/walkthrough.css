@@ -1,0 +1,48 @@
+.tunas-walkthrough {
+  max-width: 1270px;
+  padding-block: clamp(36px, 6vw, 84px);
+}
+
+.walkthrough-intro { display: grid; gap: 12px; margin-bottom: clamp(24px, 4vw, 44px); }
+.walkthrough-intro p, .walkthrough-note, .walkthrough-proof p { color: var(--tunas-muted); line-height: 1.55; }
+.walkthrough-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0 0 24px; list-style: none; }
+.walkthrough-steps li { border: 1px solid var(--tunas-line); border-radius: 8px; background: var(--tunas-paper); padding: 10px 12px; color: var(--tunas-muted); font-size: 14px; }
+.walkthrough-steps li[aria-current='step'] { background: var(--tunas-forest); border-color: var(--tunas-forest); color: var(--tunas-lime); font-weight: 700; }
+.walkthrough-mobile-step { display: none; }
+.walkthrough-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr); align-items: start; gap: clamp(16px, 2.5vw, 32px); }
+.walkthrough-receipt, .walkthrough-state { border-radius: 14px; padding: clamp(20px, 4vw, 42px); }
+.walkthrough-receipt { background: var(--tunas-paper); border: 1px solid var(--tunas-line); }
+.walkthrough-source { color: var(--tunas-muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.walkthrough-receipt h2 { margin-top: 14px; font-size: clamp(24px, 3vw, 36px); line-height: 1.15; letter-spacing: -.04em; }
+.walkthrough-receipt h2:focus { outline-offset: 6px; }
+.walkthrough-amount { margin-top: 18px; font-size: clamp(32px, 5vw, 56px); line-height: 1.06; font-weight: 750; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.walkthrough-note { margin-top: 12px; max-width: 54ch; }
+.walkthrough-input { display: grid; gap: 8px; margin-top: 24px; }
+.walkthrough-input label { font-size: 14px; font-weight: 650; }
+.walkthrough-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.walkthrough-input input, .walkthrough-input button, .walkthrough-actions button { min-height: 44px; }
+.walkthrough-input p { font-size: 14px; }
+.walkthrough-input p[role='alert'] { border-left: 3px solid currentColor; padding: 8px 10px; background: var(--tunas-ticket); }
+.walkthrough-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.walkthrough-actions button:first-child { justify-content: space-between; }
+.walkthrough-total { margin-top: 24px; }
+.walkthrough-state { background: var(--tunas-forest); color: var(--tunas-light); }
+.walkthrough-state h2, .walkthrough-proof h2 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.walkthrough-state dl { margin-top: 16px; }
+.walkthrough-state dl div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; border-top: 1px solid #f5eedb40; padding-block: 11px; font-size: 14px; }
+.walkthrough-state dd { margin: 0; color: var(--tunas-lime); text-align: right; font-variant-numeric: tabular-nums; }
+.walkthrough-state p { font-size: 14px; margin-top: 14px; line-height: 1.5; }
+.walkthrough-split { display: flex; height: 8px; margin-top: 8px; overflow: hidden; border-radius: 8px; background: #88a294; }
+.walkthrough-split span { background: var(--tunas-lime); }
+.walkthrough-proof { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 20px; border-top: 1px solid var(--tunas-line); margin-top: 32px; padding-block: 24px; }
+.walkthrough-proof p { margin-top: 8px; max-width: 68ch; font-size: 14px; }
+.walkthrough-proof-links { display: grid; justify-items: start; }
+.walkthrough-proof-links a, .walkthrough-app-link { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: var(--tunas-ink); font-size: 14px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.walkthrough-proof-links svg, .walkthrough-app-link svg { width: 14px; height: 14px; flex: none; }
+
+@media (max-width: 720px) {
+  .walkthrough-steps { display: none; }
+  .walkthrough-mobile-step { display: block; margin-bottom: 12px; color: var(--tunas-muted); font-size: 14px; font-weight: 700; }
+  .walkthrough-grid, .walkthrough-proof { grid-template-columns: minmax(0, 1fr); }
+  .walkthrough-actions button:first-child { flex: 1; }
+}

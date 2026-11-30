@@ -35,7 +35,7 @@ export default function Landing() {
           <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
           <nav aria-label="Main">
             <a className="navlink" href="#payout">How payout works</a>
-            <a className="button" href="#demo">View demo <span className="arrow" aria-hidden="true">↘</span></a>
+            <Link className="button" href="/app/demo">Explore demo <span className="arrow" aria-hidden="true">↗</span></Link>
           </nav>
         </div>
       </header>
@@ -128,7 +128,7 @@ export default function Landing() {
         </dl>
         <form method="dialog">
           <button className="button">Close review</button>
-          <Link className="button" href="/app" onClick={() => dialog.current?.close()}>Open app ↗</Link>
+          <Link className="button" href="/app/demo" onClick={() => dialog.current?.close()}>Follow the withdrawal ↗</Link>
         </form>
       </dialog>
     </div>
