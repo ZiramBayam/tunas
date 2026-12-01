@@ -1,20 +1,24 @@
 import type { NextConfig } from "next";
 import { resolve } from "node:path";
 
-const sepolia = process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT === 'base-sepolia';
+const profile = process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT;
+const directory = profile === 'base-sepolia-alpha' ? 'base-sepolia-alpha' : profile === 'base-sepolia' ? 'base-sepolia' : '';
 const deploymentRoute = '/api/deployment/\\[\\.\\.\\.path\\]';
 const nextConfig: NextConfig = {
   outputFileTracingRoot: resolve(import.meta.dirname, '..'),
   outputFileTracingIncludes: {
-    [deploymentRoute]: sepolia
-      ? ['../deployments/base-sepolia/manifest.json', '../deployments/base-sepolia/abi/*.json']
+    [deploymentRoute]: directory
+      ? [`../deployments/${directory}/manifest.json`, `../deployments/${directory}/abi/*.json`]
       : ['../deployments/local.json', '../deployments/abi/*.json'],
   },
   outputFileTracingExcludes: {
     [deploymentRoute]: [
       '../deployments/.local.lock', '../deployments/base-sepolia/.deploy.lock', '../deployments/base-sepolia/.journal.json',
+      '../deployments/base-sepolia-alpha/.deploy.lock', '../deployments/base-sepolia-alpha/.journal.json',
       '../deployments/demo-verification.json', '../deployments/measurements.json',
-      ...(sepolia ? ['../deployments/local.json', '../deployments/abi/**'] : ['../deployments/base-sepolia/**']),
+      ...(directory ? ['../deployments/local.json', '../deployments/abi/**'] : []),
+      ...['base-sepolia', 'base-sepolia-alpha'].filter(profileDirectory => profileDirectory !== directory)
+        .map(profileDirectory => `../deployments/${profileDirectory}/**`),
     ],
   },
   async redirects() {

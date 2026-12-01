@@ -37,12 +37,14 @@ export function rememberPayout(d: Deployment, account: Address, hash: Hash) {
   } catch { /* The confirmed transaction remains visible for this session. */ }
 }
 
-export async function payoutHistory(d: Deployment, account: Address, activityHash?: Hash) {
+export async function payoutHistory(d: Deployment, account: Address, activityHash?: Hash,
+  alphaPosition?: { requestId: string; receipt: Address }) {
+  const positions = alphaPosition ? [alphaPosition] : d.manifest.receipts
   const hashes = [...new Set([...(activityHash ? [activityHash] : []), ...savedPayouts(d.manifest.deploymentId, account), ...(d.manifest.payoutHashes ?? [])])]
   const outcomes = await Promise.allSettled(hashes.map(async hash => {
     const receipt = await d.client.getTransactionReceipt({ hash })
     if (receipt.status !== 'success') return []
-    return d.manifest.receipts.flatMap(item => {
+    return positions.flatMap(item => {
       const payment = walletWethPayment(receipt.logs, d.manifest.contracts.weth, item.receipt, account)
       return payment === null ? [] : [{ hash, requestId: item.requestId, payment, block: receipt.blockNumber }]
     })

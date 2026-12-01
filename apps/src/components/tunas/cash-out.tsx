@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { actionLabels, useTunas } from './provider'
 import { DisplayAmount, EnvironmentStatus, Terms, TransactionStatus, fmt, percent, sourceLabel, transactionProgressTitle } from './shared'
 import { bidEstimate, bidIssue, nextSaleStep, parseAmount, rights, salePreview } from '@/lib/tunas/domain'
-import type { Quote, RequestState } from '@/lib/tunas/client'
+import { isAlpha, type Quote, type RequestState } from '@/lib/tunas/client'
 
 const saleActionHelp = {
   approveNft: 'Give Tunas permission to wrap this withdrawal.',
@@ -70,7 +70,8 @@ export function CashOut() {
   const reviewAction = useRef<HTMLButtonElement>(null)
   const reviewTitle = useRef<HTMLHeadingElement>(null)
   const editRequested = useRef(false)
-  const s = t.snapshot?.requests.find(item => item.requestId === selected) ?? t.snapshot?.requests.find(item => item.scene === 'pending')
+  const requested = isAlpha ? t.snapshot?.alpha?.assigned?.requestId : selected
+  const s = t.snapshot?.requests.find(item => item.requestId === requested) ?? (isAlpha ? undefined : t.snapshot?.requests.find(item => item.scene === 'pending'))
   const requestId = s?.requestId ?? (selected || t.deployment?.manifest.receipts.find(item => item.scene === 'pending')?.requestId)
   const [input, persistAmount] = useAmountDraft(t.deployment?.manifest.deploymentId, requestId, t.account)
   const confirmed = t.tx.sale && t.tx.hash !== dismissedHash ? t.tx.sale : null
@@ -105,7 +106,7 @@ export function CashOut() {
   const unresolved = t.tx.phase === 'unknown_or_timeout'
   const showsProgress = Boolean(transactionProgressTitle(t.tx.phase, t.busy))
   const blocked = t.busy || t.loading || !t.snapshot || wrongNetwork || unresolved
-  const noDemoRights = t.profile.explorer && t.account && t.snapshot && !wrongNetwork && !unresolved && !t.busy && !confirmed &&
+  const noDemoRights = !isAlpha && t.profile.explorer && t.account && t.snapshot && !wrongNetwork && !unresolved && !t.busy && !confirmed &&
     !t.snapshot.requests.some(item => !item.finalized && !item.claimed && ownedUnits(item) > 0n)
   const balance = t.account ? owned : s?.nominal ?? 0n
   const maximum = s ? (s.remaining < balance ? s.remaining : balance) : 0n
@@ -163,7 +164,7 @@ export function CashOut() {
     ? percent(rights(confirmedRetained, confirmedRequest.nominal, confirmedRequest.supply, confirmedRequest.wrapperWeth, false).originalBps) : null
 
   return <div className="tunas-frame tunas-page tunas-sell-page">
-    <h1 className="tunas-page-title">Sell withdrawal rights.</h1>
+    <h1 className="tunas-page-title">{isAlpha && s ? 'Withdrawal #' + s.requestId : 'Sell withdrawal rights.'}</h1>
     <EnvironmentStatus />
     {confirmed ? <section className="tunas-paper-ticket tunas-sale-card" aria-labelledby="sale-receipt-title">
       <h2 id="sale-receipt-title" className="tunas-section-title">Sale complete</h2>
@@ -192,10 +193,12 @@ export function CashOut() {
         <div className="tunas-request-picker">
           <span className="tunas-request-title">{s ? 'Request #' + s.requestId : 'Unavailable'}</span>
           {s && <span className="tunas-request-state">{sourceLabel(s)}</span>}
-          <ChevronDownIcon className="pointer-events-none absolute right-1 top-1/2 size-4 -translate-y-1/2" aria-hidden />
-          <select aria-label="Request" value={requestId || ''} disabled={t.busy || unresolved} onChange={event => { setSelected(event.target.value); setQuote(null); setPreviousOutput(null); setReviewOpen(false) }}>
-            {t.snapshot.requests.map(item => <option key={item.requestId} value={item.requestId}>#{item.requestId} · {sourceLabel(item)}</option>)}
-          </select>
+          {!isAlpha && <>
+            <ChevronDownIcon className="pointer-events-none absolute right-1 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+            <select aria-label="Request" value={requestId || ''} disabled={t.busy || unresolved} onChange={event => { setSelected(event.target.value); setQuote(null); setPreviousOutput(null); setReviewOpen(false) }}>
+              {t.snapshot.requests.map(item => <option key={item.requestId} value={item.requestId}>#{item.requestId} · {sourceLabel(item)}</option>)}
+            </select>
+          </>}
         </div>
         <div className="grid gap-2">
           <label htmlFor="sale-units" className="text-sm font-semibold">Receipt units to sell</label>
@@ -271,7 +274,9 @@ export function CashOut() {
             ['You keep', retained === null ? '—' : percent(retained) + ' · ' + fmt(kept ?? 0n, 18) + ' units'],
           ]} />
           <div className="tunas-review-tear grid gap-3">
-            <p className="text-sm text-muted-foreground">Your wallet shows the network fee.</p>
+            <p className="text-sm text-muted-foreground">{quote.executionFee !== undefined
+              ? 'Estimated execution fee: ' + fmt(quote.executionFee, 18) + ' ETH. Your wallet shows the total network fee.'
+              : 'Your wallet shows the network fee.'}</p>
             <Button className="tunas-first-action" disabled={blocked || step !== 'sell'} onClick={confirmSale}>Sell {fmt(quote.units, 18)} units</Button>
             <Button className="w-fit" variant="ghost" onClick={() => { editRequested.current = true; setReviewOpen(false) }}>Edit amount</Button>
           </div>

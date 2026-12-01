@@ -7,7 +7,7 @@ export type ReplacementReason = 'repriced' | 'replaced' | 'cancelled'
 export function replacementReason(pending: PendingTransaction, tx: ChainTransaction): ReplacementReason {
   if (tx.from.toLowerCase() !== pending.account.toLowerCase()) throw new Error('The replacement transaction sender does not match.')
   if (tx.to?.toLowerCase() === pending.account.toLowerCase() && tx.value === 0n && tx.input === '0x') return 'cancelled'
-  if (pending.to?.toLowerCase() === tx.to?.toLowerCase() && pending.input === tx.input && tx.value === 0n) return 'repriced'
+  if (pending.to?.toLowerCase() === tx.to?.toLowerCase() && pending.input === tx.input && tx.value === BigInt(pending.value ?? '0')) return 'repriced'
   return 'replaced'
 }
 export async function locateTransaction(node: RecoveryClient, pending: PendingTransaction): Promise<{ hash: Hash; reason: ReplacementReason | null } | null> {

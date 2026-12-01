@@ -35,3 +35,13 @@ test('an intent with a lost wallet response stays unconfirmed until a matching t
   node.getTransactionCount = async () => 8
   assert.deepEqual(await locateTransaction(node, pending), { hash, reason: 'repriced' })
 })
+
+test('a payable intent matches a replacement with the same funding amount', async () => {
+  const { replacementReason } = await import('../src/lib/tunas/recovery.ts')
+  const account = '0x' + '11'.repeat(20)
+  const to = '0x' + '22'.repeat(20)
+  const pending = { account, to, input: '0x1234', value: '1900000000000000' }
+  const tx = { from: account, to, input: pending.input, value: BigInt(pending.value) }
+  assert.equal(replacementReason(pending, tx), 'repriced')
+  assert.equal(replacementReason(pending, { ...tx, value: 0n }), 'replaced')
+})

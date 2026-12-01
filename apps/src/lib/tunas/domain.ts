@@ -70,13 +70,15 @@ export const deploymentProfiles = {
     directory: '', manifest: 'local.json', explorer: null },
   'base-sepolia': { chainId: 84532, label: 'Sepolia Demo', walletLabel: 'Base Sepolia', switchLabel: 'Base Sepolia',
     directory: 'base-sepolia/', manifest: 'manifest.json', explorer: 'https://sepolia.basescan.org' },
+  'base-sepolia-alpha': { chainId: 84532, label: 'Base Sepolia Alpha', walletLabel: 'Base Sepolia', switchLabel: 'Base Sepolia',
+    directory: 'base-sepolia-alpha/', manifest: 'manifest.json', explorer: 'https://sepolia.basescan.org' },
 } as const
 export type DeploymentEnvironment = keyof typeof deploymentProfiles
 export const BASE_SEPOLIA_RPC = 'https://sepolia.base.org'
 export const deploymentAbiFile = /^abi\/[A-Za-z][A-Za-z0-9]*\.[a-f0-9]{64}\.json$/
 export function configuredEnvironment(value: string | undefined): DeploymentEnvironment {
   if (!value || value === 'local-fork') return 'local-fork'
-  if (value === 'base-sepolia') return value
+  if (value === 'base-sepolia' || value === 'base-sepolia-alpha') return value
   throw new Error('NEXT_PUBLIC_TUNAS_DEPLOYMENT is invalid.')
 }
 
@@ -84,12 +86,13 @@ type Manifest = {
   schemaVersion: number; chainId: number; deploymentId: `0x${string}`
   deploymentBlockNumber: string; deploymentBlockHash: `0x${string}`; rpcUrl: string
   contracts: Record<string, `0x${string}`>; codeHashes: Record<string, `0x${string}`>
+  roles?: { curator: `0x${string}`; capitalOwner: `0x${string}` }
   receipts: { scene: string; requestId: string; receipt: `0x${string}` }[]
   build: { abis: Record<string, { file: string; sha256: string }> }
   transactions?: Record<string, { hash: string; blockNumber: string; gasUsed: string; status: number }>
   payoutHashes?: `0x${string}`[]
 } & ({ environment: 'local-fork'; upstreamChainId: number; forkBlockNumber: string; forkBlockHash: `0x${string}` }
-  | { environment: 'base-sepolia' })
+  | { environment: 'base-sepolia' | 'base-sepolia-alpha' })
 export function validateManifest(value: unknown, environment: DeploymentEnvironment = 'local-fork'): Manifest {
   const m = value as Manifest
   const profile = deploymentProfiles[environment]
@@ -102,11 +105,14 @@ export function validateManifest(value: unknown, environment: DeploymentEnvironm
   if (m.environment === 'local-fork' && (m.upstreamChainId !== 1 || m.forkBlockNumber !== '26426211' ||
       !hash.test(m.forkBlockHash) || !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(m.rpcUrl)))
     throw new Error('The manifest does not match the local Ethereum fork.')
-  if (m.environment === 'base-sepolia' && m.rpcUrl !== BASE_SEPOLIA_RPC)
+  if (m.environment !== 'local-fork' && m.rpcUrl !== BASE_SEPOLIA_RPC)
     throw new Error('The Base Sepolia RPC in the manifest is invalid.')
   for (const name of ['queue', 'weth', 'hook', 'factory', 'implementation', 'poolManager', 'quoter', 'router', 'permit2']) {
     if (!address.test(m.contracts?.[name]) || !hash.test(m.codeHashes?.[name])) throw new Error('The contract identity is invalid.')
   }
+  if (environment === 'base-sepolia-alpha' && (!address.test(m.contracts.inventory) || !hash.test(m.codeHashes.inventory) ||
+      !m.build.abis.inventory || !address.test(m.roles?.curator ?? '') || !address.test(m.roles?.capitalOwner ?? '')))
+    throw new Error('The alpha inventory deployment is invalid.')
   for (const item of m.receipts) if (!address.test(item.receipt) || !/^\d+$/.test(item.requestId)) throw new Error('The receipt manifest is invalid.')
   if (m.payoutHashes !== undefined && (!Array.isArray(m.payoutHashes) || m.payoutHashes.length > 20 ||
       m.payoutHashes.some(item => typeof item !== 'string' || !hash.test(item)))) throw new Error('The payout history manifest is invalid.')

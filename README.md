@@ -2,7 +2,21 @@
 
 Tunas lets holders of a Lido withdrawal request sell part of their pending withdrawal rights for WETH. The holder keeps the unsold share and can redeem it after the request is finalized.
 
-**[Explore the live demo](https://zirambayam.github.io/tunas/app/demo/)** · No wallet required
+**[Explore the UHI walkthrough](https://zirambayam.github.io/tunas/app/demo/)** · No wallet required
+
+## Public alpha
+
+The alpha is available for local rehearsal and uses a separate Base Sepolia deployment profile. A new wallet can take a pre-funded test withdrawal, sell part through v4, then finalize the same withdrawal and claim or redeem. The curator prepares new requests and bids in Reserve. The capital owner can wrap test ETH, approve WETH funding, and fund the reserve there.
+
+Transactions use Base Sepolia ETH for gas. The original UHI walkthrough and a local Anvil rehearsal are available without spending public testnet ETH. The walkthrough remains usable when wallet access is paused.
+
+Use `NEXT_PUBLIC_TUNAS_DEPLOYMENT=base-sepolia-alpha` to select the alpha manifest. Add `NEXT_PUBLIC_TUNAS_ALPHA_WALLET=enabled` to enable wallet access on a verified release or a local rehearsal. Wallet access is paused by default for the alpha.
+
+To prepare a rehearsal, start a Base Sepolia Anvil fork on loopback, then use `contracts/script/deploy_base_sepolia.py --alpha --rehearse-port` with a local signer and a scratch output directory. The script deploys the alpha inventory, creates and funds five withdrawals, and writes the manifest and ABIs under `base-sepolia-alpha/`. Point the app's deployment API at a copy of these public artifacts for the rehearsal. Keep the signer files and journal outside the app.
+
+The [alpha browser check](apps/qa/base-sepolia-alpha.mjs) accepts a Playwright module, rehearsal manifest, loopback RPC URL, loopback app URL, and evidence directory. It runs the full sale and redemption flow and restores the Anvil snapshot afterwards.
+
+For Vercel, use `apps/` as the project root and enable access to source files outside that root so the deployment API can read the alpha manifest and ABI files. Use a public Base Sepolia alpha manifest for preview and production. Verify the manifest endpoint and the browser flow before promoting the preview.
 
 ## Base Sepolia demo
 

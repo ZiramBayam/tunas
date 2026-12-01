@@ -10,7 +10,8 @@ import "./landing.css";
 const percentage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const weth = new Intl.NumberFormat("en", { maximumFractionDigits: 4 });
 const deploymentEnvironment = configuredEnvironment(process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT);
-const demoLabel = deploymentEnvironment === "base-sepolia"
+const alpha = deploymentEnvironment === "base-sepolia-alpha";
+const demoLabel = deploymentEnvironment !== "local-fork"
   ? deploymentProfiles[deploymentEnvironment].label
   : "Local Ethereum fork demo";
 
@@ -35,7 +36,7 @@ export default function Landing() {
           <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
           <nav aria-label="Main">
             <a className="navlink" href="#payout">How payout works</a>
-            <Link className="button" href="/app/demo">Explore demo <span className="arrow" aria-hidden="true">↗</span></Link>
+            <Link className="button" href={alpha ? "/app" : "/app/demo"}>{alpha ? "Open app" : "Explore demo"} <span className="arrow" aria-hidden="true">↗</span></Link>
           </nav>
         </div>
       </header>
@@ -113,7 +114,8 @@ export default function Landing() {
             <footer>
               <a className="wordmark" href="#top" aria-label="Tunas home">TUNAS</a>
               <small>{demoLabel}</small>
-              <a className="text-link" href="#top">Back to top ↑</a>
+              {alpha ? <Link className="text-link" href="/app/demo">Explore walkthrough ↗</Link>
+                : <a className="text-link" href="#top">Back to top ↑</a>}
             </footer>
           </div>
         </section>

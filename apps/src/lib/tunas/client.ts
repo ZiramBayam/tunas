@@ -3,10 +3,13 @@ import { createPublicClient, createWalletClient, custom, decodeFunctionResult, d
 import { baseSepolia } from 'viem/chains'
 import { BASE_SEPOLIA_RPC, configuredEnvironment, deploymentProfiles, validateManifest, ZERO, type SaleState } from './domain'
 import { permitAbi, poolKey, quoterAbi, queueExtraAbi, saleCalldata } from './route'
+import { readAlpha, type AlphaAction, type AlphaSnapshot } from './alpha'
 
 const environment = configuredEnvironment(process.env.NEXT_PUBLIC_TUNAS_DEPLOYMENT)
 export const deploymentProfile = deploymentProfiles[environment]
-const onBaseSepolia = environment === 'base-sepolia'
+export const isAlpha = environment === 'base-sepolia-alpha'
+export const walletAccessEnabled = !isAlpha || process.env.NEXT_PUBLIC_TUNAS_ALPHA_WALLET === 'enabled'
+const onBaseSepolia = environment !== 'local-fork'
 const chain = (rpcUrl?: string) => defineChain({ id: deploymentProfile.chainId,
   name: onBaseSepolia ? 'Base Sepolia' : 'Tunas local Ethereum fork',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
@@ -48,7 +51,7 @@ export async function verifyDeployment(d: Deployment, walletRpc?: Pick<Deploymen
     client.getTransactionReceipt({ hash: m.deploymentId }),
   ])
   if ((m.environment === 'local-fork' && fork?.hash !== m.forkBlockHash) ||
-      (m.environment === 'base-sepolia' && receipt.blockHash !== m.deploymentBlockHash) ||
+      (m.environment !== 'local-fork' && receipt.blockHash !== m.deploymentBlockHash) ||
       anchor.hash !== m.deploymentBlockHash || receipt.status !== 'success')
     throw new Error('The deployment block or transaction differs from the manifest.')
   await Promise.all(Object.entries(m.contracts).map(async ([name, address]) => {
@@ -60,19 +63,21 @@ export type RequestState = SaleState & {
   requestId: string; receipt: Address; scene: string; sourceOwner: Address
   rawNominal: bigint; walletBalance: bigint | null; wrapperWeth: bigint; inventory: bigint
 }
-export type Snapshot = { requests: RequestState[]; cash: bigint; committed: bigint; free: bigint; now: bigint
+export type Snapshot = { requests: RequestState[]; cash: bigint; committed: bigint; free: bigint; now: bigint; alpha: AlphaSnapshot
   walletEth: bigint | null; walletWeth: bigint | null; block: bigint }
 export async function readSnapshot(d: Deployment, account?: Address): Promise<Snapshot> {
   await verifyDeployment(d)
   const { client, manifest: m, abis } = d
   const block = await client.getBlock()
+  const alpha = await readAlpha(d, block.number, account)
+  const scenes = alpha ? alpha.slots.map(slot => ({ requestId: slot.requestId, receipt: slot.receipt, scene: 'pending' })) : m.receipts
   const read = async <T>(address: Address, abi: Abi, functionName: string, args: readonly unknown[] = []): Promise<T> =>
     await client.readContract({ address, abi, functionName, args, blockNumber: block.number }) as T
   const [cash, committed, walletEth, walletWeth, requests] = await Promise.all([
     read<bigint>(m.contracts.hook, abis.hook, 'cash'), read<bigint>(m.contracts.hook, abis.hook, 'totalReserved'),
     account ? client.getBalance({ address: account, blockNumber: block.number }) : null,
     account ? read<bigint>(m.contracts.weth, abis.weth, 'balanceOf', [account]) : null,
-    Promise.all(m.receipts.map(async scene => {
+    Promise.all(scenes.map(async scene => {
       const receipt = scene.receipt
       const code = await client.getCode({ address: receipt, blockNumber: block.number })
       const expected = '0x363d3d373d3d3d363d73' + m.contracts.implementation.slice(2).toLowerCase() + '5af43d82803e903d91602b57fd5bf3'
@@ -115,19 +120,26 @@ export async function readSnapshot(d: Deployment, account?: Address): Promise<Sn
     })),
   ])
   if (committed > cash) throw new Error('Reserve cash is below committed cash.')
-  return { cash, committed, free: cash - committed, walletEth, walletWeth, requests, now: block.timestamp, block: block.number }
+  return { cash, committed, free: cash - committed, walletEth, walletWeth, requests, now: block.timestamp, block: block.number, alpha }
 }
-export type Quote = { output: bigint; gas: bigint; units: bigint; price: bigint; until: bigint; receipt: Address; deploymentId: Hash }
+export type Quote = { output: bigint; gas: bigint; executionFee?: bigint; units: bigint; price: bigint; until: bigint; receipt: Address; deploymentId: Hash }
 export async function quoteSale(d: Deployment, state: RequestState, units: bigint, account: Address): Promise<Quote> {
   const { contracts: c } = d.manifest
   const key = poolKey(state.receipt, c.weth, c.hook)
   const { result } = await d.client.simulateContract({ address: c.quoter, abi: quoterAbi, functionName: 'quoteExactInputSingle', account,
     args: [{ poolKey: key, zeroForOne: key.currency0.toLowerCase() === state.receipt.toLowerCase(), exactAmount: units, hookData: '0x' }] })
-  return { output: result[0], gas: result[1], units, price: state.price, until: state.until, receipt: state.receipt, deploymentId: d.manifest.deploymentId }
+  let executionFee: bigint | undefined
+  if (d.manifest.environment === 'base-sepolia-alpha') {
+    const data = saleCalldata(state.receipt, c.weth, c.hook, units, result[0], state.until)
+    executionFee = await Promise.all([d.client.estimateGas({ to: c.router, data, account }), d.client.getGasPrice()])
+      .then(([gas, price]) => gas * price).catch(() => undefined)
+  }
+  return { output: result[0], gas: result[1], executionFee, units, price: state.price, until: state.until, receipt: state.receipt, deploymentId: d.manifest.deploymentId }
 }
-export type Action = 'approveNft' | 'wrap' | 'approveReceipt' | 'approvePermit' | 'sell' | 'claim' | 'claimRaw' | 'redeem' | 'unwrap'
-export type TransactionCall = { to: Address; data: Hex }
-export async function actionCall(d: Deployment, action: Action, s: RequestState, account: Address, units: bigint, quote?: Quote): Promise<TransactionCall> {
+export type SellerAction = 'approveNft' | 'wrap' | 'approveReceipt' | 'approvePermit' | 'sell' | 'claim' | 'claimRaw' | 'redeem' | 'unwrap'
+export type Action = SellerAction | AlphaAction['kind']
+export type TransactionCall = { to: Address; data: Hex; value?: bigint }
+export async function actionCall(d: Deployment, action: SellerAction, s: RequestState, account: Address, units: bigint, quote?: Quote): Promise<TransactionCall> {
   const c = d.manifest.contracts
   const core = (name: string, args: readonly unknown[] = []) => ({ to: s.receipt, data: encodeFunctionData({ abi: d.abis.implementation, functionName: name, args }) })
   if (action === 'approveNft') return { to: c.queue, data: encodeFunctionData({ abi: queueExtraAbi, functionName: 'approve', args: [s.receipt, BigInt(s.requestId)] }) }
@@ -147,6 +159,7 @@ export async function actionCall(d: Deployment, action: Action, s: RequestState,
   return { to: c.queue, data: encodeFunctionData({ abi: queueExtraAbi, functionName: 'claimWithdrawals', args: [[BigInt(s.requestId)], hints] }) }
 }
 export function injectedWallet(d?: Deployment | null) {
+  if (!walletAccessEnabled) throw new Error('Wallet access is paused for this alpha.')
   if (!window.ethereum) throw new Error('No Ethereum wallet is available in this browser.')
   return createWalletClient({ chain: chain(d?.manifest.rpcUrl), transport: custom(window.ethereum) })
 }
@@ -167,4 +180,4 @@ export function sameAccount(a?: string, b?: string) { return Boolean(a && b && a
 export function checksum(address: string) { return getAddress(address) }
 export function isZero(address: string) { return address.toLowerCase() === ZERO }
 export type PendingTransaction = { deploymentId: Hash; account: Address; receipt: Address; requestId: string; action: Action; hash?: Hash
-  nonce?: number; fromBlock?: string; to?: Address; input?: Hex; units?: string }
+  nonce?: number; fromBlock?: string; to?: Address; input?: Hex; units?: string; value?: string }

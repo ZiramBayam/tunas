@@ -4,6 +4,7 @@ import { ChevronDownIcon } from 'lucide-react'
 import { useTunas } from './provider'
 import { DisplayAmount, EnvironmentStatus, PageIntro, Terms, TransactionHash, fmt, sourceLabel } from './shared'
 import { bidIssue, UNIT } from '@/lib/tunas/domain'
+import { AlphaReserve } from './alpha-reserve'
 import type { RequestState } from '@/lib/tunas/client'
 
 function bidFields(s: RequestState): [string, string][] {
@@ -26,13 +27,14 @@ export function Reserve() {
   ] as const
   const requests = snapshot?.requests || []
   return <div className="tunas-frame tunas-page">
-    <PageIntro title="Reserve">Read-only view of reserve cash, funded bids, and receipt inventory.</PageIntro>
+    <PageIntro title="Reserve">{snapshot?.alpha ? 'Reserve cash, funded bids, and test withdrawal inventory.' : 'Read-only view of reserve cash, funded bids, and receipt inventory.'}</PageIntro>
     <EnvironmentStatus />
     <dl className="tunas-reserve-cash">
       {cash.map(([label, balance]) => <div key={label}><dt>{label}</dt><dd>
         <DisplayAmount value={balance === undefined ? '—' : fmt(balance)} unit="WETH" />
       </dd></div>)}
     </dl>
+    {snapshot?.alpha && <AlphaReserve />}
     <section aria-labelledby="reserve-inventory">
       <h2 className="tunas-section-title mb-4" id="reserve-inventory">Requests & inventory</h2>
       <div className="tunas-panel tunas-reserve-table-wrap">

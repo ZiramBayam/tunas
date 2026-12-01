@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseAmount, bidEstimate, salePreview, rights, bidIssue, nextSaleStep, validateManifest } from '../src/lib/tunas/domain.ts'
+import { configuredEnvironment, deploymentProfiles } from '../src/lib/tunas/domain.ts'
 const U = 10n ** 18n
+
+test('alpha has a separate Base Sepolia deployment profile', () => {
+  const alpha = configuredEnvironment('base-sepolia-alpha')
+  assert.equal(deploymentProfiles[alpha].chainId, 84532)
+  assert.equal(deploymentProfiles[alpha].directory, 'base-sepolia-alpha/')
+})
 const offer = { price: 995n*U/1000n, remaining: 20n*U, cash: 199n*U/10n, until: 101n,
   now: 100n, finalized: false, claimed: false, closed: false, settled: false, wrapped: false,
   nominal: 100n*U, supply: 0n, balance: 0n, owner: true, nftApproved: false,

@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTunas } from './provider'
 import { formatAmount } from '@/lib/tunas/domain'
-import { deploymentProfile } from '@/lib/tunas/client'
+import { deploymentProfile, isAlpha, walletAccessEnabled } from '@/lib/tunas/client'
 import type { RequestState } from '@/lib/tunas/client'
 
 export const fmt = formatAmount
@@ -20,7 +20,7 @@ export function sourceLabel(s: RequestState) {
     : s.claimed ? 'Claimed' : s.finalized ? 'Ready to claim' : 'Pending'
 }
 const appNavigation = [
-  ['/app', 'Sell rights'],
+  ['/app', isAlpha ? 'Your withdrawals' : 'Sell rights'],
   ['/app/claims', 'Claims'],
   ['/app/reserve', 'Reserve'],
 ]
@@ -37,7 +37,7 @@ export function AppHeader() {
         {appNavigation.map(([href, name]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
           className="tunas-nav-link">{name}</Link>)}
       </nav>
-      {pathname !== '/app/demo' && <WalletMenu />}
+      {pathname !== '/app/demo' && walletAccessEnabled && <WalletMenu />}
     </div>
   </header>
 }

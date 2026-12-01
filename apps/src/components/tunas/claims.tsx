@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { actionLabels, useTunas } from './provider'
 import { DisplayAmount, EnvironmentStatus, PageIntro, TransactionHash, TransactionStatus, fmt, percent } from './shared'
 import { canClaimRaw, rights } from '@/lib/tunas/domain'
-import { estimateClaim, type RequestState } from '@/lib/tunas/client'
+import { estimateClaim, walletAccessEnabled, type RequestState } from '@/lib/tunas/client'
 import { payoutHistory } from '@/lib/tunas/payout'
 
 type Stage = 'claim' | 'redeem' | 'pending'
@@ -78,13 +78,17 @@ export function Claims() {
   const blocked = t.busy || t.loading || !account || t.network !== t.profile.chainId || t.tx.phase === 'unknown_or_timeout'
   const requests = account ? t.snapshot?.requests || [] : []
   const activityHash = t.tx.action === 'redeem' && t.tx.payout !== undefined ? t.tx.hash : undefined
+  const positionId = t.snapshot?.alpha?.assigned?.requestId
+  const positionReceipt = t.snapshot?.alpha?.assigned?.receipt
   const historyKey = deployment && account ? deployment.manifest.deploymentId + ':' + account.toLowerCase() : ''
   useEffect(() => {
     if (!deployment || !account) return
     let current = true
-    void payoutHistory(deployment, account, activityHash).then(payouts => { if (current) setHistory({ key: historyKey, payouts }) })
+    const position = positionId && positionReceipt ? { requestId: positionId, receipt: positionReceipt } : undefined
+    void payoutHistory(deployment, account, activityHash, position).then(payouts => { if (current) setHistory({ key: historyKey, payouts }) })
+      .catch(() => { if (current) setHistory({ key: historyKey, payouts: [] }) })
     return () => { current = false }
-  }, [deployment, account, activityHash, historyKey])
+  }, [deployment, account, activityHash, historyKey, positionId, positionReceipt])
   const historyChecked = history.key === historyKey
   const payouts = historyChecked ? history.payouts : []
   const hasActive = requests.some(request => claimStage(request))
@@ -94,7 +98,8 @@ export function Claims() {
     <EnvironmentStatus />
     {!account && <section className="tunas-panel tunas-sale-card">
       <h2 className="tunas-section-title">See your rights and payouts</h2>
-      <Button className="tunas-first-action" onClick={t.connect}>Connect wallet</Button>
+      {walletAccessEnabled ? <Button className="tunas-first-action" onClick={t.connect}>Connect wallet</Button>
+        : <p className="text-muted-foreground">Wallet access is paused for this alpha.</p>}
     </section>}
     {account && !t.loading && t.snapshot && !hasActive && historyChecked && payouts.length === 0 && <p className="text-muted-foreground">This wallet has no active claims or verified payouts.</p>}
     {sections.map(([kind, title]) => {
