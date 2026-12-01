@@ -37,6 +37,7 @@ contract TunasHook {
     mapping(address => Bid) public bids;
     mapping(bytes32 => address) public receiptForPool;
     mapping(address => bool) public poolCreated;
+    mapping(address => uint256) public swapFills;
     event BidCommitted(address indexed receipt, uint256 units, uint256 price, uint256 cash, uint64 until);
     event BidFilled(address indexed receipt, uint256 units, uint256 wethOutput);
     event BidReleased(address indexed receipt, uint256 unusedCash);
@@ -225,6 +226,7 @@ contract TunasHook {
         require((p.zeroForOne ? k.currency0 : k.currency1) == receipt, "receipt sale only");
         uint256 input = uint256(-p.amountSpecified);
         uint256 output = _fill(receipt, input, 0);
+        swapFills[receipt] += input;
         require(
             input <= uint256(uint128(type(int128).max)) && output <= uint256(uint128(type(int128).max)),
             "delta bounds"

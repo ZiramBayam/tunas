@@ -155,7 +155,9 @@ contract TunasForkTest {
         require(
             keccak256(abi.encode(beforeState)) == keccak256(abi.encode(_capture())), "quote persisted state"
         );
+        require(market.swapFills(address(receipt)) == 0, "quote recorded a fill");
         require(quoted == 9.95 ether && _router(10 ether, quoted) == quoted, "quote/execute");
+        require(market.swapFills(address(receipt)) == 10 ether, "settled swap missing");
     }
 
     function test_should_match_direct_otc_fill_with_same_receipt_quote_and_funded_reserve() public {
@@ -176,6 +178,7 @@ contract TunasForkTest {
         require(
             !ok && keccak256(abi.encode(beforeState)) == keccak256(abi.encode(_capture())), "minimum rollback"
         );
+        require(market.swapFills(address(receipt)) == 0, "reverted swap recorded a fill");
     }
 
     function test_should_reject_sale_above_committed_capacity_and_keep_state() public {

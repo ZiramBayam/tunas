@@ -5,3 +5,5 @@
 /demo-verification.json
 /base-sepolia/.deploy.lock
 /base-sepolia/.journal.json
+/base-sepolia-alpha/.deploy.lock
+/base-sepolia-alpha/.journal.json

@@ -19,6 +19,7 @@ CHAIN_ID = 84532
 RPC_URL = "https://sepolia.base.org"
 TRACE_URL = "https://base-sepolia.blockscout.com/api/v2/transactions"
 PREFIX = "base-sepolia/"
+ALPHA_PREFIX = "base-sepolia-alpha/"
 EXTERNAL = {
     "weth": ("0x4200000000000000000000000000000000000006", "83f731a17e6c0cdd04bc6f60b15d3e789e215b71403087b84b48650a1e5cbb21"),
     "poolManager": ("0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408", "03c45db6d09b14da7c1f7239a5a49697f976d395277e6d2acb6fbed3f9e0249f"),
@@ -34,6 +35,8 @@ CAPACITY = 10**15
 PRICE = 995 * 10**15
 RESERVE = 15 * 10**14
 COMMITTED = CAPACITY * PRICE // 10**18
+ALPHA_COUNT = 5
+ALPHA_PAYOUT = 19 * 10**14
 MIN_GAS_BALANCE = 2 * 10**14
 TARGETS = {**ARTIFACTS, "queue": ("MockWithdrawalQueue.sol", "MockWithdrawalQueue")}
 
@@ -136,7 +139,9 @@ class DeploymentRun:
             if self.journal.get("identity") != identity:
                 raise ForkError(f"Deployment journal belongs to a different run: {path}")
         else:
-            minimum = RESERVE + PAYOUT + 10**15
+            minimum = (
+                ALPHA_COUNT * (COMMITTED + ALPHA_PAYOUT) if getattr(args, "alpha", False) else RESERVE + PAYOUT
+            ) + 10**15
             if rpc.number("eth_getBalance", self.deployer, "latest") < minimum:
                 raise ForkError(f"Deployer requires at least {minimum} wei for reserve, payout and gas")
             if rpc.number("eth_getBalance", self.seller, "latest") < MIN_GAS_BALANCE:
@@ -273,7 +278,30 @@ class DeploymentRun:
         return event_topic_address(events[0][2])
 
 
-def deploy(run, artifacts, build):
+def seed_alpha(run, queue, hook, inventory, weth, factory):
+    reserve = ALPHA_COUNT * COMMITTED
+    run.call("bindInventory", inventory, "bind(address,address)", factory, hook)
+    run.call("depositWeth", weth, "deposit()", value=reserve)
+    run.call("approveReserve", weth, "approve(address,uint256)", hook, reserve)
+    run.call("fundReserve", hook, "fund(uint256)", reserve)
+    until = run.journal["expiry"]
+    for request_id in range(1, ALPHA_COUNT + 1):
+        run.call(f"prepare{request_id}", inventory, "prepare(uint128)", PENDING_NOMINAL, value=ALPHA_PAYOUT)
+        slot = run.rpc.read(inventory, "slots(uint256)(address,address,uint128,uint128,uint64,bool,bool)", request_id)
+        receipt = checksum(slot[0])
+        if not run.rpc.read(factory, "created(address)(bool)", receipt) or int(slot[3]) != ALPHA_PAYOUT:
+            raise ForkError(f"Alpha request {request_id} has no verified payout or receipt")
+        run.call(f"bid{request_id}", hook, "bid(address,uint256,uint256,uint64)", receipt, CAPACITY, PRICE, until)
+        if checksum(run.rpc.read(queue, "ownerOf(uint256)(address)", request_id)) != inventory:
+            raise ForkError(f"Alpha request {request_id} is not held by the inventory")
+    ids = run.rpc.read(inventory, "availableIds()(uint256[])")
+    if [int(value) for value in ids] != list(range(1, ALPHA_COUNT + 1)):
+        raise ForkError("Not all alpha bids are available")
+    if int(run.rpc.read(inventory, "escrowedPayout()(uint256)")) != ALPHA_COUNT * ALPHA_PAYOUT:
+        raise ForkError("Alpha payouts do not match escrow")
+
+
+def deploy(run, artifacts, build, alpha=False):
     rpc, operator, seller = run.rpc, run.deployer, run.seller
     addresses = {name: address for name, (address, _) in EXTERNAL.items()}
     hashes = {name: "0x" + digest for name, (_, digest) in EXTERNAL.items()}
@@ -289,9 +317,19 @@ def deploy(run, artifacts, build):
     if "hook" not in run.journal["steps"] and rpc.code_hash(hook):
         raise ForkError("Mined hook address is already occupied")
 
-    tx = run.send("queue", None, artifacts["queue"]["bytecode"]["object"])
-    queue = checksum(tx["contractAddress"])
-    hashes["queue"] = verify_contract(rpc, "queue", queue, artifacts["queue"], {"controller()": operator})
+    if alpha:
+        tx = run.send("inventory", None, encode_constructor(artifacts["inventory"]["bytecode"]["object"], operator))
+        inventory = checksum(tx["contractAddress"])
+        queue = read_address(rpc, inventory, cast("sig", "queue()"))
+        addresses["inventory"] = inventory
+        hashes["inventory"] = verify_contract(rpc, "inventory", inventory, artifacts["inventory"], {
+            "curator()": operator, "queue()": queue,
+        })
+    else:
+        inventory = None
+        tx = run.send("queue", None, artifacts["queue"]["bytecode"]["object"])
+        queue = checksum(tx["contractAddress"])
+    hashes["queue"] = verify_contract(rpc, "queue", queue, artifacts["queue"], {"controller()": inventory or operator})
     factory_code = encode_constructor(artifacts["factory"]["bytecode"]["object"], queue, weth)
     tx = run.send("factory", None, factory_code)
     if checksum(tx["contractAddress"]) != factory:
@@ -306,6 +344,30 @@ def deploy(run, artifacts, build):
     hashes["hook"] = verify_contract(rpc, "hook", hook, artifacts["hook"], {
         "manager()": manager, "factory()": factory, "weth()": weth, "curator()": operator, "capitalOwner()": operator,
     })
+    if inventory:
+        seed_alpha(run, queue, hook, inventory, weth, factory)
+        scenes = []
+    else:
+        scenes = seed_demo(run, queue, hook, weth, factory)
+
+    anchor = run.receipts["hook"]
+    return {
+        "schemaVersion": 1, "environment": "base-sepolia-alpha" if alpha else "base-sepolia",
+        "chainId": CHAIN_ID, "rpcUrl": RPC_URL,
+        "deploymentId": anchor["hash"], "deploymentBlockNumber": anchor["blockNumber"],
+        "deploymentBlockHash": anchor["blockHash"],
+        "contracts": {**addresses, "queue": queue, "factory": factory, "hook": hook, "implementation": implementation},
+        "codeHashes": hashes,
+        "roles": {"seller": seller, "capitalOwner": operator, "curator": operator},
+        "receipts": scenes,
+        "transactions": run.receipts,
+        "create2": {"deployer": proxy, "salt": salt, "initCodeHash": init_hash, "flags": hex(HOOK_FLAGS), "mask": hex(HOOK_MASK)},
+        "build": build,
+    }
+
+
+def seed_demo(run, queue, hook, weth, factory):
+    rpc, operator, seller = run.rpc, run.deployer, run.seller
     run.call("createPending", queue, "createRequest(uint256,address,uint256)", 1, seller, PENDING_NOMINAL)
     pending = run.prepare_receipt("preparePending", factory, 1)
     run.call("createFinalized", queue, "createRequest(uint256,address,uint256)", 2, operator, FINALIZED_NOMINAL)
@@ -332,22 +394,10 @@ def deploy(run, artifacts, build):
     ) != PAYOUT:
         raise ForkError("Finalized claim and receipt balance did not verify")
 
-    anchor = run.receipts["hook"]
-    return {
-        "schemaVersion": 1, "environment": "base-sepolia", "chainId": CHAIN_ID, "rpcUrl": RPC_URL,
-        "deploymentId": anchor["hash"], "deploymentBlockNumber": anchor["blockNumber"],
-        "deploymentBlockHash": anchor["blockHash"],
-        "contracts": {**addresses, "queue": queue, "factory": factory, "hook": hook, "implementation": implementation},
-        "codeHashes": hashes,
-        "roles": {"seller": seller, "capitalOwner": operator, "curator": operator},
-        "receipts": [
-            {"scene": "pending", "requestId": "1", "receipt": pending},
-            {"scene": "finalized", "requestId": "2", "receipt": finalized},
-        ],
-        "transactions": run.receipts,
-        "create2": {"deployer": proxy, "salt": salt, "initCodeHash": init_hash, "flags": hex(HOOK_FLAGS), "mask": hex(HOOK_MASK)},
-        "build": build,
-    }
+    return [
+        {"scene": "pending", "requestId": "1", "receipt": pending},
+        {"scene": "finalized", "requestId": "2", "receipt": finalized},
+    ]
 
 
 def main():
@@ -356,6 +406,7 @@ def main():
     mode.add_argument("--check", action="store_true", help="Verify the public RPC and infrastructure without signing")
     mode.add_argument("--broadcast", action="store_true", help="Send transactions to the public Base Sepolia testnet")
     mode.add_argument("--rehearse-port", type=int, help="Send only to an Anvil fork at this loopback port")
+    parser.add_argument("--alpha", action="store_true", help="Deploy isolated public alpha inventory and five funded requests")
     parser.add_argument("--rehearsal-output", type=Path, help="Directory for rehearsal output")
     parser.add_argument("--deployer", help="Public address of the deployment wallet")
     parser.add_argument("--seller", help="Public address of the demo wallet")
@@ -366,6 +417,9 @@ def main():
     parser.add_argument("--retry-browser-step", help="Retry a browser step after confirming nothing was submitted")
     parser.add_argument("--solc", help="Path to the pinned Solidity compiler")
     args = parser.parse_args()
+    if args.alpha and args.seller is None:
+        args.seller = args.deployer
+    prefix = ALPHA_PREFIX if args.alpha else PREFIX
     directory = DEPLOYMENTS_DIR
     rpc = SepoliaRPC(RPC_URL)
     rehearsal = args.rehearse_port is not None
@@ -392,20 +446,21 @@ def main():
         if args.check:
             print("Base Sepolia chain, v4 infrastructure and WETH verified.")
             return
-        target = directory / PREFIX
+        target = directory / prefix
         target.mkdir(parents=True, exist_ok=True)
         with (target / ".deploy.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             manifest_path = target / "manifest.json"
             if manifest_path.exists():
                 raise ForkError(f"Deployment manifest already exists: {manifest_path}")
-            artifacts = build_contracts(args.solc, TARGETS)
+            targets = {**TARGETS, "inventory": ("TunasAlphaStock.sol", "TunasAlphaStock")} if args.alpha else TARGETS
+            artifacts = build_contracts(args.solc, targets)
             commit = subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=CONTRACTS_DIR.parent, text=True,
             ).strip()
-            build = build_manifest(directory, artifacts, commit, PREFIX)
+            build = build_manifest(directory, artifacts, commit, prefix)
             run = DeploymentRun(rpc, target / ".journal.json", args, build)
-            manifest = deploy(run, artifacts, build)
+            manifest = deploy(run, artifacts, build, args.alpha)
             write_atomic(manifest_path, json_bytes(manifest))
         print(f"Manifest {manifest_path}")
     except (ForkError, KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
