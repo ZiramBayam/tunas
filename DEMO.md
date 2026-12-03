@@ -16,7 +16,7 @@ All amounts below are WETH except the nominal units sold. Realized P&L includes 
 
 The duplicate clone bid asks for another 5.88 WETH against a request already backed by 19.6 WETH. The hook rejects it because the resulting 25.48 WETH exceeds the 25 WETH request cap. The two positions net to zero realized P&L, so the performance fee is zero.
 
-[Silent browser recording](evidence/epoch-demo.webm) · [Base Sepolia fork receipts](evidence/epoch-base-rehearsal.json) · [Ethereum mainnet fork receipts](evidence/epoch-fork.json)
+[Narrated browser recording](evidence/epoch-demo.webm) · [Base Sepolia fork receipts](evidence/epoch-base-rehearsal.json) · [Ethereum mainnet fork receipts](evidence/epoch-fork.json)
 
 ## Reproduce
 
