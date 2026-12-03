@@ -5,6 +5,7 @@
 - [x] Run the Foundry regression suite and the full Ethereum and Base Sepolia fork replays.
 - [x] Prepare the signed Base Sepolia deployment command and rehearse against an Anvil fork.
 - [ ] Publish the new vault on Base Sepolia when a funded testnet signer is available.
-- [ ] Confirm the participant portal’s Project ID, submission cutoff and rules for updating the entry.
+- [x] Use the supplied Project ID in the final form.
+- [ ] Confirm the exact cutoff and rules for updating the entry.
 - [x] Record and browser-test the epoch walkthrough.
-- [ ] Submit through the organizer portal.
+- [x] Submit through the organizer portal and verify the confirmation.

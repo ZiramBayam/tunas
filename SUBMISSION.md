@@ -19,4 +19,4 @@ The demonstrated epoch accepts deposits from two LPs, backs three markets, rejec
 | Evidence | [Ethereum fork receipts](https://zirambayam.github.io/tunas/app/epoch/epoch-fork.json) and [Base Sepolia fork receipts](https://zirambayam.github.io/tunas/app/epoch/epoch-base-rehearsal.json) |
 | Partner integrations | None |
 
-The public alpha demonstrates the earlier single-reserve seller flow. The epoch evidence comes from fork transactions. Organizer submission remains pending. No partner integrations.
+The public alpha demonstrates the earlier single-reserve seller flow. The epoch evidence comes from fork transactions. The final submission form confirmed receipt on December 3, 2026. No partner integrations.
