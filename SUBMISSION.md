@@ -6,8 +6,8 @@ Lido withdrawals can leave capital waiting after the request is created. In our 
 
 Tunas lets a curator back multiple markets with cash from passive LPs. The hook aggregates acquired and committed exposure across every receipt clone of the same underlying withdrawal. Universal Router pays the seller and credits the hook with receipt units inside the same PoolManager settlement.
 
-The demonstrated epoch accepts deposits from two LPs, backs three markets, rejects overlapping exposure, fills two fractional sales through Universal Router, absorbs a modeled haircut, recycles WETH and pays each LP their realized share. [Demo and receipts](DEMO.md) · [Judging criteria](HACKATHON.md) · [Research](RESEARCH.md)
+The demonstrated epoch accepts deposits from two LPs, backs three markets, rejects overlapping exposure, fills two fractional sales through Universal Router, absorbs a modeled haircut, recycles WETH and pays each LP their realized share. [Video walkthrough](evidence/epoch-demo.webm) · [Demo and receipts](DEMO.md) · [Judging criteria](HACKATHON.md) · [Research](RESEARCH.md)
 
 Repository: https://github.com/ZiramBayam/tunas/tree/feat/base-sepolia-alpha
 
-The public alpha demonstrates the earlier single-reserve seller flow. The epoch evidence comes from fork transactions. Organizer submission and a current epoch video remain pending. No partner integrations.
+The public alpha demonstrates the earlier single-reserve seller flow. The epoch evidence comes from fork transactions. Organizer submission remains pending. No partner integrations.

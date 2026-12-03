@@ -16,7 +16,7 @@ All amounts below are WETH except the nominal units sold. Realized P&L includes 
 
 The duplicate clone bid asks for another 5.88 WETH against a request already backed by 19.6 WETH. The hook rejects it because the resulting 25.48 WETH exceeds the 25 WETH request cap. The two positions net to zero realized P&L, so the performance fee is zero.
 
-[Recorded commitments, Router fills, rejection and redemptions](evidence/epoch-base-rehearsal.json)
+[Silent browser recording](evidence/epoch-demo.webm) · [Recorded commitments, Router fills, rejection and redemptions](evidence/epoch-base-rehearsal.json)
 
 ## Reproduce
 
@@ -29,6 +29,12 @@ python3 contracts/script/epoch_demo.py --output /tmp/tunas-epoch.json
 ```
 
 For the Base Sepolia fork, start Anvil with `--port 18550 --chain-id 84532 --fork-url https://sepolia.base.org`. Then use `python3 contracts/script/epoch_demo.py --port 18550 --base-sepolia-fork --output /tmp/tunas-base-epoch.json`. The script mines a real CREATE2 hook deployment. Fork hashes and contract addresses are recorded in the output. Fresh transaction IDs may differ.
+
+To check the walkthrough on desktop and mobile and capture a fresh recording, run the app and provide a Playwright module with Chromium installed.
+
+```sh
+node apps/qa/epoch-browser.mjs /path/to/playwright/index.mjs http://127.0.0.1:3000 /tmp/tunas-browser
+```
 
 ## Base Sepolia deployment
 
