@@ -7,6 +7,7 @@ const [playwrightPath, baseUrl, outputPath] = process.argv.slice(2)
 if (!playwrightPath || !baseUrl || !outputPath) {
   throw new Error('Usage: node apps/qa/epoch-browser.mjs <playwright index.mjs> <app URL> <evidence directory>')
 }
+const epochUrl = new URL('app/epoch/', baseUrl.endsWith('/') ? baseUrl : baseUrl + '/').href
 const output = resolve(outputPath)
 await mkdir(output, { recursive: true })
 const { chromium } = await import(pathToFileURL(resolve(playwrightPath)).href)
@@ -19,7 +20,7 @@ try {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(new URL('/app/epoch', baseUrl).href)
+  await page.goto(epochUrl)
   await page.getByRole('heading', { name: 'Curated liquidity epoch' }).waitFor()
   const stages = [
     ['Two LPs fund the epoch', '100 WETH'],
@@ -49,7 +50,7 @@ try {
   await video.saveAs(resolve(output, 'epoch-demo.webm'))
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } })
-  await mobile.goto(new URL('/app/epoch', baseUrl).href)
+  await mobile.goto(epochUrl)
   await mobile.getByRole('heading', { name: 'Curated liquidity epoch' }).waitFor()
   assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await mobile.getByText('A modeled haircut reaches the vault', { exact: true }).click()

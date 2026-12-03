@@ -8,7 +8,7 @@ The hook enforces one budget across pools and receipt clones. A curator cannot s
 
 ## Try it in 60 seconds
 
-- **Epoch** · Open the [recorded demo](DEMO.md) or [watch the browser walkthrough](evidence/epoch-demo.webm) to see two LP deposits, three funded bids, a rejected clone bid, real Router execution on a fork, a modeled haircut and full LP redemption. For an expandable ledger, run `pnpm --dir apps dev` and open [the local epoch walkthrough](http://localhost:3000/app/epoch).
+- **Epoch** · Open the [public epoch walkthrough](https://zirambayam.github.io/tunas/app/epoch/) or [watch the video](https://zirambayam.github.io/tunas/app/epoch/epoch-demo.webm) to see two LP deposits, three funded bids, a rejected clone bid, real Router execution on a fork, a modeled haircut and full LP redemption. For an expandable ledger, run `pnpm --dir apps dev` and open [the local epoch walkthrough](http://localhost:3000/app/epoch).
 - **Public fallback** · Open the [hosted withdrawal walkthrough](https://zirambayam.github.io/tunas/app/demo/) without a wallet or try the existing Base Sepolia alpha. The public hook is [`0xF60E…2A88`](https://sepolia.basescan.org/address/0xF60E286059F05084220aC8CB3bcB3CC1bEb92A88). Its sale and redemption transactions are linked below.
 - **Verify** · Run `forge test --root contracts --offline` with `TUNAS_FORK_RPC_URL` set to an Ethereum archive provider. Replay the epoch and inspect addresses, block hashes and transaction receipts. [Replay commands](DEMO.md) · [Ethereum fork receipts](evidence/epoch-fork.json) · [Base Sepolia fork receipts](evidence/epoch-base-rehearsal.json)
 

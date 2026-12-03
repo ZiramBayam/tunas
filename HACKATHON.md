@@ -1,6 +1,6 @@
 # UHI 11 · Curated Liquidity
 
-Atrium lists the theme as Active Management and Curation and the build window as November 16–December 3, 2026. Demo Day is December 11. Atrium’s program recap uses the Curated Liquidity name. The exact submission cutoff, organizer rules for editing a submitted idea, and access to the existing Project ID remain unverified. Treat the vault as an extension of the pending-withdrawal sale, with existing custody, asset, and Router flow. [Atrium schedule](https://atrium.academy/sponsors) · [Theme announcement](https://blog.atrium.academy/uniswap-hook-incubator-2025-wrapped)
+Atrium lists the theme as Active Management and Curation and the build window as November 16–December 3, 2026. Demo Day is December 11. Atrium’s program recap uses the Curated Liquidity name. The exact submission cutoff, organizer rules for editing a submitted idea, and access to the existing Project ID remain unverified. The public Hooks Directory is the showcase, and the final submission form link was unavailable from the organizer’s public pages or connected inbox. Treat the vault as an extension of the pending-withdrawal sale, with existing custody, asset, and Router flow. [Atrium schedule](https://atrium.academy/sponsors) · [Theme announcement](https://blog.atrium.academy/uniswap-hook-incubator-2025-wrapped) · [Public Hooks Directory](https://hooks.atrium.academy)
 
 The working rubric below comes from cohort materials supplied earlier in the project. The public organizer pages did not independently confirm these weights.
 
