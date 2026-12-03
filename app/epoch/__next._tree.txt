@@ -1,0 +1,5 @@
+:HL["/tunas/_next/static/media/7d4881bb7e1bf84d-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/tunas/_next/static/media/bfe8c811ed1df969-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/tunas/_next/static/css/3d3059835b954dd2.css","style"]
+:HL["/tunas/_next/static/css/f35ed6f755566a55.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":24,"slots":{"children":{"name":"app","param":null,"prefetchHints":4,"slots":{"children":{"name":"epoch","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}},"staleTime":300,"buildId":"UU3JfD6yTtCMl1XPoHkqc"}
