@@ -1,0 +1,13 @@
+# Tunas — Curated Markets for Pending Capital
+
+Tunas is a curator-managed Uniswap v4 market that pools WETH to buy fractions of pending Lido withdrawal claims under enforced risk limits.
+
+Lido withdrawals can leave capital waiting after the request is created. In our fixed 11-claim Ethereum sample, 625.48 ETH was eventually paid and the median finalization took 1.89 days. This measures queue usage. Willingness to pay for liquidity remains an open question.
+
+Tunas lets a curator back multiple markets with cash from passive LPs. The hook aggregates acquired and committed exposure across every receipt clone of the same underlying withdrawal. Universal Router pays the seller and credits the hook with receipt units inside the same PoolManager settlement.
+
+The demonstrated epoch accepts deposits from two LPs, backs three markets, rejects overlapping exposure, fills two fractional sales through Universal Router, absorbs a modeled haircut, recycles WETH and pays each LP their realized share. [Demo and receipts](DEMO.md) · [Judging criteria](HACKATHON.md) · [Research](RESEARCH.md)
+
+Repository: https://github.com/ZiramBayam/tunas/tree/feat/base-sepolia-alpha
+
+The public alpha demonstrates the earlier single-reserve seller flow. The epoch evidence comes from fork transactions. Organizer submission and a current epoch video remain pending. No partner integrations.

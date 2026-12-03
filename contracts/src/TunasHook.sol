@@ -73,11 +73,19 @@ contract TunasHook {
 
     function fund(uint256 amount) external lock {
         require(msg.sender == capitalOwner && amount > 0, "capital owner");
-        manager.unlock(abi.encode(Action(ActionKind.Fund, msg.sender, address(0), amount, address(0), 0)));
+        _fund(msg.sender, amount);
+    }
+
+    function _fund(address payer, uint256 amount) internal {
+        manager.unlock(abi.encode(Action(ActionKind.Fund, payer, address(0), amount, address(0), 0)));
     }
 
     function withdrawCash(uint256 amount, address to) external lock {
         require(msg.sender == capitalOwner && amount <= freeCash() && to != address(0), "cash reserved");
+        _withdraw(amount, to);
+    }
+
+    function _withdraw(uint256 amount, address to) internal {
         manager.unlock(abi.encode(Action(ActionKind.Withdraw, address(0), address(0), amount, to, 0)));
     }
 
@@ -105,6 +113,7 @@ contract TunasHook {
         require(bids[receipt].cash == 0, "existing commitment");
         uint256 reserve = (units * price + 1 ether - 1) / 1 ether;
         require(reserve <= freeCash(), "unfunded bid");
+        _onCommit(receipt, reserve, price, until);
         totalReserved += reserve;
         bids[receipt] = Bid(price, units, reserve, until);
         k = keyFor(receipt);
@@ -125,6 +134,7 @@ contract TunasHook {
             require(!valid, "live commitment");
         }
         uint256 unusedCash = b.cash;
+        _onRelease(receipt, unusedCash);
         totalReserved -= unusedCash;
         b.cash = 0;
         b.remaining = 0;
@@ -137,10 +147,12 @@ contract TunasHook {
         require(units > 0 && units <= b.remaining, "bid capacity");
         output = units * b.price / 1 ether;
         require(output > 0 && output >= minimum && output <= b.cash, "price/minimum");
+        _onFill(receipt, units, output);
         b.remaining -= units;
         b.cash -= output;
         totalReserved -= output;
         if (b.remaining == 0) {
+            _onRelease(receipt, b.cash);
             totalReserved -= b.cash;
             b.cash = 0;
         }
@@ -199,12 +211,19 @@ contract TunasHook {
         require(a.kind == ActionKind.Recycle, "action");
         _take(a.receipt, a.amount, address(this));
         uint256 out = TunasReceiptCore(payable(a.receipt)).redeem(a.amount, address(this));
+        _onRecycle(a.receipt, a.amount, out);
+        if (out == 0) return abi.encode(out);
         manager.mint(address(this), uint256(uint160(address(weth))), out);
         manager.sync(address(weth));
         require(weth.transfer(address(manager), out), "recycle transfer");
         require(manager.settle() == out, "recycle settle");
         return abi.encode(out);
     }
+
+    function _onCommit(address, uint256, uint256, uint64) internal virtual {}
+    function _onRelease(address, uint256) internal virtual {}
+    function _onFill(address, uint256, uint256) internal virtual {}
+    function _onRecycle(address, uint256, uint256) internal virtual {}
 
     function beforeInitialize(address sender, PoolKey calldata k, uint160) external view returns (bytes4) {
         require(

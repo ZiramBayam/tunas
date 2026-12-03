@@ -50,7 +50,7 @@ abstract contract PreparedFixture {
         return TunasHook(address(0x32A88));
     }
 
-    function setUp() public {
+    function setUp() public virtual {
         forkEthereum(vm);
         vm.deal(address(this), 1000 ether);
         vm.deal(SELLER, 10 ether);

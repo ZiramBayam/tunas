@@ -23,6 +23,7 @@ interface Vm {
     function expectEmit(bool topic1, bool topic2, bool topic3, bool data, address emitter) external;
     function expectCall(address callee, bytes calldata data) external;
     function expectRevert() external;
+    function expectRevert(bytes calldata reason) external;
     function expectRevert(bytes4 selector) external;
 }
 
@@ -53,6 +54,7 @@ interface IStateView {
 }
 
 interface IStETH {
+    function approve(address spender, uint256 amount) external returns (bool);
     function submit(address referral) external payable returns (uint256);
 }
 

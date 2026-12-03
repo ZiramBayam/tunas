@@ -23,21 +23,23 @@ const appNavigation = [
   ['/app', isAlpha ? 'Your withdrawals' : 'Sell rights'],
   ['/app/claims', 'Claims'],
   ['/app/reserve', 'Reserve'],
+  ['/app/epoch', 'Epoch'],
 ]
 
 export function AppHeader() {
   const pathname = usePathname().replace(/\/$/, '')
+  const readOnly = pathname === '/app/demo' || pathname === '/app/epoch'
   return <header className="tunas-header">
     <div className="tunas-frame tunas-nav">
       <div className="tunas-nav-brand">
         <Link href="/" aria-label="Tunas home" className="tunas-wordmark">TUNAS</Link>
-        <span className="tunas-network">{pathname === '/app/demo' ? 'Walkthrough' : deploymentProfile.label}</span>
+        <span className="tunas-network">{readOnly ? 'Walkthrough' : deploymentProfile.label}</span>
       </div>
       <nav aria-label="App navigation">
         {appNavigation.map(([href, name]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}
           className="tunas-nav-link">{name}</Link>)}
       </nav>
-      {pathname !== '/app/demo' && walletAccessEnabled && <WalletMenu />}
+      {!readOnly && walletAccessEnabled && <WalletMenu />}
     </div>
   </header>
 }

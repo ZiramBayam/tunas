@@ -1,0 +1,123 @@
+[
+  {
+    "id": 142987,
+    "claimedWei": "600000000000000000000",
+    "claimTx": "0x5a7444816de6b2f1b940a2698d5ea89704357856c6399ad1bf46fd6e17abb369",
+    "claimBlock": 26547307,
+    "nominalWei": "600000000000000000000",
+    "requestedTimestamp": 1795922471,
+    "finalizedBlock": 26535231,
+    "finalizedBlockHash": "0xc6391cb508288f8844d01f864f847bf6ed5de042b9f152239dddea97a2bab7f0",
+    "latencySeconds": 205248
+  },
+  {
+    "id": 141674,
+    "claimedWei": "12491471862144554",
+    "claimTx": "0xf90fec75a1dc1198fd29a019c69fd0cd19a2c2e146b73630c11fa632e63cc921",
+    "claimBlock": 26546910,
+    "nominalWei": "12491471862144554",
+    "requestedTimestamp": 1794636707,
+    "finalizedBlock": 26420373,
+    "finalizedBlockHash": "0x785d35a0be575d96cfea509280d80ff471b8579f978558a5cb2f78d1b1c34900",
+    "latencySeconds": 108612
+  },
+  {
+    "id": 143042,
+    "claimedWei": "1058500000000000000",
+    "claimTx": "0x156b0db1546ff861e6e800682e5bdaf5ed4fe69938b5bc22772fb85a5d3ae7bd",
+    "claimBlock": 26546778,
+    "nominalWei": "1058500000000000000",
+    "requestedTimestamp": 1795984655,
+    "finalizedBlock": 26535231,
+    "finalizedBlockHash": "0xc6391cb508288f8844d01f864f847bf6ed5de042b9f152239dddea97a2bab7f0",
+    "latencySeconds": 143064
+  },
+  {
+    "id": 142352,
+    "claimedWei": "8707563412824067817",
+    "claimTx": "0xba49bfd0bbf00e39c250afa5d580810051199ed4f1599264e8b8365d0b81d587",
+    "claimBlock": 26546552,
+    "nominalWei": "8707563412824067817",
+    "requestedTimestamp": 1795225643,
+    "finalizedBlock": 26484987,
+    "finalizedBlockHash": "0xd6876b57358c3d0535efed2fc0023cc7a27545b6356916a131625603106e1e89",
+    "latencySeconds": 297276
+  },
+  {
+    "id": 142824,
+    "claimedWei": "7165155657450764952",
+    "claimTx": "0xece90fd1dcf65dd5f45640c3810b0c79221cb9067c625b59515c5c79b6b5798b",
+    "claimBlock": 26546052,
+    "nominalWei": "7165155657450764952",
+    "requestedTimestamp": 1795710143,
+    "finalizedBlock": 26528062,
+    "finalizedBlockHash": "0x6851e75ed2e2f0fa3394e33f68132b5ee3fa5ffc4ac5c748931cd1e8fa0010f7",
+    "latencySeconds": 331200
+  },
+  {
+    "id": 139408,
+    "claimedWei": "23864000000000000",
+    "claimTx": "0x3721499795ae0f20d7cc95ee19d04234c08c28fd0fa2854dd3e6c2ddc93bd6bd",
+    "claimBlock": 26545946,
+    "nominalWei": "23864000000000000",
+    "requestedTimestamp": 1792668491,
+    "finalizedBlock": 26255294,
+    "finalizedBlockHash": "0x3c2fc751a44ca5b714bf93728bf676a89a7c0da947f7d445f2bd9a3044f4beec",
+    "latencySeconds": 89640
+  },
+  {
+    "id": 29329,
+    "claimedWei": "1114541971766102123",
+    "claimTx": "0x9c0ce56900d62ff52ad72dcb80a93443e5964ed236d11eeeff8382bd749fd60a",
+    "claimBlock": 26545881,
+    "nominalWei": "1114541971766102123",
+    "requestedTimestamp": 1709948171,
+    "finalizedBlock": 19397508,
+    "finalizedBlockHash": "0xee687661e8b96a9127abba231b971711f028188d9c28f9a6f975649fe417afd9",
+    "latencySeconds": 38748
+  },
+  {
+    "id": 142446,
+    "claimedWei": "1000000000000000",
+    "claimTx": "0x8eeaa96f8d683ef2ccafdec515a81bd267e8c218d88cd0bbae739799511e8487",
+    "claimBlock": 26545637,
+    "nominalWei": "1000000000000000",
+    "requestedTimestamp": 1795293215,
+    "finalizedBlock": 26484987,
+    "finalizedBlockHash": "0xd6876b57358c3d0535efed2fc0023cc7a27545b6356916a131625603106e1e89",
+    "latencySeconds": 229704
+  },
+  {
+    "id": 141210,
+    "claimedWei": "2392001941127128249",
+    "claimTx": "0xdd1d90419b7da557b4ed0e3fdc27b8561cc2e8e5bb9d52f03cebc5f7b8c73357",
+    "claimBlock": 26545418,
+    "nominalWei": "2392001941127128249",
+    "requestedTimestamp": 1794228623,
+    "finalizedBlock": 26384479,
+    "finalizedBlockHash": "0x3d88c0f37d278170b80855f762182c8b151f14c56f743963bdfc494f4715ef33",
+    "latencySeconds": 84696
+  },
+  {
+    "id": 142898,
+    "claimedWei": "3002534739507701734",
+    "claimTx": "0x6812ed76e79f582a9dfb5e4f4030c7e6a7d7f8eea272a8688604b0d6bf0c1fb2",
+    "claimBlock": 26545220,
+    "nominalWei": "3002534739507701734",
+    "requestedTimestamp": 1795809479,
+    "finalizedBlock": 26528062,
+    "finalizedBlockHash": "0x6851e75ed2e2f0fa3394e33f68132b5ee3fa5ffc4ac5c748931cd1e8fa0010f7",
+    "latencySeconds": 231864
+  },
+  {
+    "id": 143025,
+    "claimedWei": "2000000000000000000",
+    "claimTx": "0xa3a326b73fda37f37a24ba77b85603d8134b5f7282218e780acb99b42fa061d1",
+    "claimBlock": 26545029,
+    "nominalWei": "2000000000000000000",
+    "requestedTimestamp": 1795964543,
+    "finalizedBlock": 26535231,
+    "finalizedBlockHash": "0xc6391cb508288f8844d01f864f847bf6ed5de042b9f152239dddea97a2bab7f0",
+    "latencySeconds": 163176
+  }
+]
